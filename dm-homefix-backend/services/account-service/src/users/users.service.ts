@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { AccountStatus } from '@prisma/client';
 
 @Injectable()
 export class UsersService {
@@ -45,6 +46,29 @@ export class UsersService {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await this.prisma.account.update({ where: { id }, data: { avatarUrl } as any });
     return { avatarUrl };
+  }
+
+  async findAll(role?: string) {
+    return this.prisma.account.findMany({
+      where: role ? { role: role as 'CUSTOMER' | 'TECHNICIAN' | 'ADMIN' } : undefined,
+      select: {
+        id: true, email: true, phone: true, firstName: true, lastName: true,
+        role: true, status: true, avatarUrl: true, createdAt: true, updatedAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async setStatus(id: string, status: AccountStatus) {
+    return this.prisma.account.update({
+      where: { id },
+      data: { status, updatedAt: new Date() },
+      select: { id: true, email: true, role: true, status: true },
+    });
+  }
+
+  async deleteAccount(id: string) {
+    return this.prisma.account.delete({ where: { id } });
   }
 
   async getProfile(id: string) {

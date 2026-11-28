@@ -1,15 +1,15 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { UsersService } from './users.service';
-import { UsersController } from './users.controller';
+import { UsersController, AdminUsersController } from './users.controller';
 import { StorageModule } from '../storage/storage.module';
 
 @Module({
   imports: [
     StorageModule,
-    MulterModule.register({}), // memory storage — buffer available on req.file
+    MulterModule.register({}),
   ],
-  controllers: [UsersController],
+  controllers: [UsersController, AdminUsersController],
   providers: [UsersService],
   exports: [UsersService],
 })

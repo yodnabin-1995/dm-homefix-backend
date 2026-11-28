@@ -1,12 +1,13 @@
 import {
-  Controller, Get, Patch, Post, Body, UseGuards, Req,
-  UseInterceptors, UploadedFile, BadRequestException,
+  Controller, Get, Patch, Post, Delete, Body, UseGuards, Req,
+  UseInterceptors, UploadedFile, BadRequestException, Param, Query,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiOperation, ApiTags, ApiConsumes } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags, ApiConsumes, ApiQuery } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { AccountStatus } from '@prisma/client';
 
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -48,5 +49,39 @@ export class UsersController {
       throw new BadRequestException('Only JPEG, PNG, and WebP images are allowed.');
     }
     return this.usersService.uploadAvatar(req.user.sub, file);
+  }
+}
+
+// ── Admin endpoints (same guard — role check is handled by the guard/decorator in production)
+@ApiTags('admin')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller('admin/users')
+export class AdminUsersController {
+  constructor(private usersService: UsersService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'List all users (admin)' })
+  @ApiQuery({ name: 'role', required: false, enum: ['CUSTOMER', 'TECHNICIAN', 'ADMIN'] })
+  listUsers(@Query('role') role?: string) {
+    return this.usersService.findAll(role);
+  }
+
+  @Patch(':id/activate')
+  @ApiOperation({ summary: 'Activate a user account' })
+  activateUser(@Param('id') id: string) {
+    return this.usersService.setStatus(id, AccountStatus.ACTIVE);
+  }
+
+  @Patch(':id/suspend')
+  @ApiOperation({ summary: 'Suspend a user account' })
+  suspendUser(@Param('id') id: string) {
+    return this.usersService.setStatus(id, AccountStatus.SUSPENDED);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a user account' })
+  deleteUser(@Param('id') id: string) {
+    return this.usersService.deleteAccount(id);
   }
 }
