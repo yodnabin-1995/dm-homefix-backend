@@ -33,11 +33,24 @@ export class AuthService {
   async register(dto: RegisterDto) {
     if (dto.email) {
       const existing = await this.prisma.account.findUnique({ where: { email: dto.email } });
-      if (existing) throw new ConflictException('EMAIL_TAKEN');
+      if (existing) {
+        // Allow re-registration only if the account never completed OTP verification
+        if (existing.status === 'PENDING_VERIFICATION') {
+          await this.prisma.account.delete({ where: { email: dto.email } });
+        } else {
+          throw new ConflictException('EMAIL_TAKEN');
+        }
+      }
     }
     if (dto.phone) {
       const existing = await this.prisma.account.findUnique({ where: { phone: dto.phone } });
-      if (existing) throw new ConflictException('PHONE_TAKEN');
+      if (existing) {
+        if (existing.status === 'PENDING_VERIFICATION') {
+          await this.prisma.account.delete({ where: { phone: dto.phone } });
+        } else {
+          throw new ConflictException('PHONE_TAKEN');
+        }
+      }
     }
 
     const passwordHash = await argon2.hash(dto.password);
