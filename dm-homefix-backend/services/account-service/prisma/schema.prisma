@@ -16,6 +16,7 @@ enum AccountRole {
 
 enum AccountStatus {
   PENDING_VERIFICATION
+  PENDING_ADMIN_REVIEW
   ACTIVE
   SUSPENDED
   DEACTIVATED
@@ -31,10 +32,43 @@ model Account {
   role              AccountRole   @default(CUSTOMER)
   status            AccountStatus @default(PENDING_VERIFICATION)
   preferredLanguage String        @default("en")
-  serviceLocation   String?
+
+  // ── Identity ──────────────────────────────────────────────────
   avatarUrl         String?
+  tagline           String?       // "Expert Plumber with 8 yrs in Debre Markos"
+
+  // ── Professional ──────────────────────────────────────────────
+  specialization    String?       // Primary service category
+  secondarySkills   String[]      // Up to 3 extra categories
+  yearsOfExperience Int           @default(0)
+  hourlyRate        Int           @default(0)   // ETB/hr
+  availability      String        @default("AVAILABLE")
+  serviceLocation   String?
+  serviceRadius     String?
+
+  // ── About ─────────────────────────────────────────────────────
+  bio               String?
+  whyChooseMe       String?
+  languages         String[]
+
+  // ── Portfolio & Work History ───────────────────────────────────
+  portfolioUrls     String[]
+  previousEmployer  String?
+
+  // ── Social ────────────────────────────────────────────────────
+  facebookUrl       String?
+  linkedinUrl       String?
+  telegramHandle    String?
+
+  // ── Auto-computed stats ───────────────────────────────────────
+  trustScore        Int           @default(0)
+  avgRating         Float         @default(0)
+  totalJobs         Int           @default(0)
+
+  // ── Verification flags ────────────────────────────────────────
   isEmailVerified   Boolean       @default(false)
   isPhoneVerified   Boolean       @default(false)
+
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 

@@ -52,7 +52,20 @@ export class UsersController {
   }
 }
 
-// ── Admin endpoints (same guard — role check is handled by the guard/decorator in production)
+// ── Public technician profiles (no auth required) ──────────────────────────
+@ApiTags('technicians')
+@Controller('technicians')
+export class TechnicianProfileController {
+  constructor(private usersService: UsersService) {}
+
+  @Get(':id/profile')
+  @ApiOperation({ summary: 'Get public technician profile' })
+  getTechProfile(@Param('id') id: string) {
+    return this.usersService.getTechnicianProfile(id);
+  }
+}
+
+// ── Admin endpoints ──────────────────────────────────────────────────────────
 @ApiTags('admin')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
@@ -77,6 +90,18 @@ export class AdminUsersController {
   @ApiOperation({ summary: 'Suspend a user account' })
   suspendUser(@Param('id') id: string) {
     return this.usersService.setStatus(id, AccountStatus.SUSPENDED);
+  }
+
+  @Patch(':id/deactivate')
+  @ApiOperation({ summary: 'Deactivate a user account' })
+  deactivateUser(@Param('id') id: string) {
+    return this.usersService.setStatus(id, AccountStatus.DEACTIVATED);
+  }
+
+  @Get('pending-review')
+  @ApiOperation({ summary: 'List technicians pending admin review' })
+  pendingReview() {
+    return this.usersService.findAll('TECHNICIAN');
   }
 
   @Delete(':id')

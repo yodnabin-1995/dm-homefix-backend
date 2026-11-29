@@ -4,6 +4,54 @@ import { StorageService } from '../storage/storage.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AccountStatus } from '@prisma/client';
 
+/** All fields that can be written via PATCH /profile */
+const UPDATABLE_FIELDS = [
+  'firstName','lastName','phone','tagline','preferredLanguage',
+  'serviceLocation','specialization','secondarySkills','yearsOfExperience',
+  'hourlyRate','availability','serviceRadius','bio','whyChooseMe',
+  'languages','portfolioUrls','previousEmployer',
+  'facebookUrl','linkedinUrl','telegramHandle',
+] as const;
+
+/** Fields returned to the authenticated user (self) */
+const PROFILE_SELECT = {
+  id: true, email: true, phone: true, firstName: true, lastName: true,
+  role: true, status: true, preferredLanguage: true,
+  avatarUrl: true, tagline: true,
+  specialization: true, secondarySkills: true, yearsOfExperience: true,
+  hourlyRate: true, availability: true, serviceLocation: true, serviceRadius: true,
+  bio: true, whyChooseMe: true, languages: true,
+  portfolioUrls: true, previousEmployer: true,
+  facebookUrl: true, linkedinUrl: true, telegramHandle: true,
+  trustScore: true, avgRating: true, totalJobs: true,
+  isEmailVerified: true, isPhoneVerified: true,
+  createdAt: true, updatedAt: true,
+};
+
+/** Fields returned on the public technician profile (no sensitive data) */
+const PUBLIC_TECH_SELECT = {
+  id: true, firstName: true, lastName: true, avatarUrl: true, tagline: true,
+  specialization: true, secondarySkills: true, yearsOfExperience: true,
+  hourlyRate: true, availability: true, serviceLocation: true, serviceRadius: true,
+  bio: true, whyChooseMe: true, languages: true,
+  portfolioUrls: true, previousEmployer: true,
+  facebookUrl: true, linkedinUrl: true, telegramHandle: true,
+  trustScore: true, avgRating: true, totalJobs: true,
+  status: true, createdAt: true,
+  // phone visible on public profile (customers need to call)
+  phone: true,
+};
+
+/** Fields returned in admin user list */
+const ADMIN_LIST_SELECT = {
+  id: true, email: true, phone: true, firstName: true, lastName: true,
+  role: true, status: true, avatarUrl: true, tagline: true,
+  specialization: true, yearsOfExperience: true, hourlyRate: true,
+  availability: true, serviceLocation: true,
+  trustScore: true, avgRating: true, totalJobs: true,
+  createdAt: true, updatedAt: true,
+};
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -27,17 +75,21 @@ export class UsersService {
 
   async updateProfile(id: string, dto: UpdateProfileDto) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const data: any = {
-      updatedAt: new Date(),
-    };
-    if (dto.firstName !== undefined) data.firstName = dto.firstName;
-    if (dto.lastName !== undefined) data.lastName = dto.lastName;
-    if (dto.preferredLanguage !== undefined) data.preferredLanguage = dto.preferredLanguage;
-    if (dto.serviceLocation !== undefined) data.serviceLocation = dto.serviceLocation;
+    const data: any = { updatedAt: new Date() };
+
+    // Copy every updatable field that was provided
+    for (const field of UPDATABLE_FIELDS) {
+      if ((dto as Record<string, unknown>)[field] !== undefined) {
+        data[field] = (dto as Record<string, unknown>)[field];
+      }
+    }
+
+    // Handle avatar key → resolve to full URL
     if (dto.avatarKey !== undefined) {
       data.avatarUrl = this.storage.getPublicUrl(dto.avatarKey);
     }
-    return this.prisma.account.update({ where: { id }, data });
+
+    return this.prisma.account.update({ where: { id }, data, select: PROFILE_SELECT });
   }
 
   async uploadAvatar(id: string, file: Express.Multer.File): Promise<{ avatarUrl: string }> {
@@ -48,14 +100,49 @@ export class UsersService {
     return { avatarUrl };
   }
 
+  async getProfile(id: string) {
+    const user = await this.prisma.account.findUnique({ where: { id }, select: PROFILE_SELECT });
+    if (!user) throw new NotFoundException('Account not found');
+    return user;
+  }
+
+  /** Public technician profile — safe to expose without auth */
+  async getTechnicianProfile(id: string) {
+    const tech = await this.prisma.account.findUnique({
+      where: { id, role: 'TECHNICIAN' },
+      select: PUBLIC_TECH_SELECT,
+    });
+    if (!tech) throw new NotFoundException('Technician not found');
+    return tech;
+  }
+
+  /** Admin: list all users, optionally filter by role */
   async findAll(role?: string) {
     return this.prisma.account.findMany({
       where: role ? { role: role as 'CUSTOMER' | 'TECHNICIAN' | 'ADMIN' } : undefined,
-      select: {
-        id: true, email: true, phone: true, firstName: true, lastName: true,
-        role: true, status: true, avatarUrl: true, createdAt: true, updatedAt: true,
-      },
+      select: ADMIN_LIST_SELECT,
       orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  /** Called after a review is submitted — recomputes and persists trust score */
+  async updateTrustScore(technicianId: string, avgRating: number, totalJobs: number, isVerified: boolean) {
+    // Trust Score formula (max 100):
+    //   Verified badge:         40 pts
+    //   Avg rating × 10:        0–50 pts
+    //   Jobs completed × 0.5:   0–10 pts (capped)
+    const score = Math.min(
+      Math.round(
+        (isVerified ? 40 : 0) +
+        avgRating * 10 +
+        Math.min(totalJobs * 0.5, 10),
+      ),
+      100,
+    );
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return this.prisma.account.update({
+      where: { id: technicianId },
+      data: { trustScore: score, avgRating, totalJobs } as any,
     });
   }
 
@@ -69,29 +156,5 @@ export class UsersService {
 
   async deleteAccount(id: string) {
     return this.prisma.account.delete({ where: { id } });
-  }
-
-  async getProfile(id: string) {
-    const user = await this.prisma.account.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        email: true,
-        phone: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-        status: true,
-        preferredLanguage: true,
-        serviceLocation: true,
-        avatarUrl: true,
-        isEmailVerified: true,
-        isPhoneVerified: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
-    if (!user) throw new NotFoundException('Account not found');
-    return user;
   }
 }

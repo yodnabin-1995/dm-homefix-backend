@@ -17,7 +17,7 @@ import { v4 as uuidv4 } from 'uuid';
 // Plain-string enum values matching schema.prisma — no @prisma/client import needed
 // (prisma generate is required for @prisma/client enum types, not for string values)
 type AccountRole = 'CUSTOMER' | 'TECHNICIAN' | 'ADMIN';
-type AccountStatus = 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
+type AccountStatus = 'PENDING_VERIFICATION' | 'PENDING_ADMIN_REVIEW' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
 
 type AccountFromDb = { id: string; role: AccountRole | string; email?: string | null };
 
@@ -78,6 +78,7 @@ export class AuthService {
 
     if (account.status === 'SUSPENDED') throw new ForbiddenException('ACCOUNT_SUSPENDED');
     if (account.status === 'DEACTIVATED') throw new ForbiddenException('ACCOUNT_DEACTIVATED');
+    // PENDING_VERIFICATION and PENDING_ADMIN_REVIEW can still log in — frontend gates their access
 
     return account;
   }
@@ -108,13 +109,27 @@ export class AuthService {
     const result = await this.otpService.verifyOtp(dto.accountId, dto.otp);
     if (!result) throw new BadRequestException('INVALID_OR_EXPIRED_OTP');
 
+    // Fetch the account to check role
+    const account = await this.prisma.account.findUnique({ where: { id: dto.accountId } });
+    if (!account) throw new BadRequestException('ACCOUNT_NOT_FOUND');
+
+    // Technicians go to PENDING_ADMIN_REVIEW — must submit verification docs and wait for admin
+    // Customers and Admins go straight to ACTIVE
+    const newStatus: AccountStatus =
+      account.role === 'TECHNICIAN' ? 'PENDING_ADMIN_REVIEW' : 'ACTIVE';
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await this.prisma.account.update({
       where: { id: dto.accountId },
-      data: { status: 'ACTIVE' as AccountStatus, isEmailVerified: true } as never,
+      data: { status: newStatus as AccountStatus, isEmailVerified: true } as never,
     });
 
-    return { message: 'Contact verified successfully' };
+    return {
+      message: account.role === 'TECHNICIAN'
+        ? 'Contact verified. Please submit your verification documents for admin review.'
+        : 'Contact verified successfully',
+      requiresVerification: account.role === 'TECHNICIAN',
+    };
   }
 
   async refreshTokens(accountId: string, refreshToken: string) {

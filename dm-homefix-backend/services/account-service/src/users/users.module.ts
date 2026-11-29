@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { UsersService } from './users.service';
-import { UsersController, AdminUsersController } from './users.controller';
+import { UsersController, AdminUsersController, TechnicianProfileController } from './users.controller';
 import { StorageModule } from '../storage/storage.module';
 
 @Module({
@@ -9,7 +9,7 @@ import { StorageModule } from '../storage/storage.module';
     StorageModule,
     MulterModule.register({}),
   ],
-  controllers: [UsersController, AdminUsersController],
+  controllers: [UsersController, AdminUsersController, TechnicianProfileController],
   providers: [UsersService],
   exports: [UsersService],
 })

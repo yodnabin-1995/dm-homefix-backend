@@ -9,6 +9,8 @@ import { CreateApplicationDto } from './dto/create-application.dto';
 import { ReviewDecisionDto } from './dto/review-decision.dto';
 import { EventPublisherService } from './events/event-publisher.service';
 import { v4 as uuidv4 } from 'uuid';
+import axios from 'axios';
+import { ConfigService } from '@nestjs/config';
 
 const ALLOWED: Record<string, string[]> = {
   DRAFT: ['PENDING_REVIEW'],
@@ -24,6 +26,7 @@ export class VerificationService {
   constructor(
     private prisma: PrismaService,
     private events: EventPublisherService,
+    private config: ConfigService,
   ) {}
 
   async createApplication(technicianId: string, dto: CreateApplicationDto) {
@@ -31,6 +34,7 @@ export class VerificationService {
       where: { technicianId, status: { notIn: ['REJECTED', 'REVOKED'] } },
     });
     if (existing) throw new BadRequestException('ACTIVE_APPLICATION_EXISTS');
+
     return this.prisma.verificationApplication.create({
       data: {
         id: uuidv4(),
@@ -40,6 +44,10 @@ export class VerificationService {
         experienceYears: dto.experienceYears,
         serviceCategories: dto.serviceCategories,
         serviceArea: dto.serviceArea,
+        phoneNumber: dto.phoneNumber,
+        nationalIdUrl: dto.nationalIdUrl,
+        certificateUrl: dto.certificateUrl,
+        profilePhotoUrl: dto.profilePhotoUrl,
         documentRefs: dto.documentRefs ?? [],
       },
     });
@@ -56,11 +64,7 @@ export class VerificationService {
     return updated;
   }
 
-  async resubmitApplication(
-    applicationId: string,
-    technicianId: string,
-    dto: CreateApplicationDto,
-  ) {
+  async resubmitApplication(applicationId: string, technicianId: string, dto: CreateApplicationDto) {
     const app = await this.getOwned(applicationId, technicianId);
     this.guard(app.status, 'RESUBMITTED');
     return this.prisma.verificationApplication.update({
@@ -71,6 +75,10 @@ export class VerificationService {
         experienceYears: dto.experienceYears,
         serviceCategories: dto.serviceCategories,
         serviceArea: dto.serviceArea,
+        phoneNumber: dto.phoneNumber,
+        nationalIdUrl: dto.nationalIdUrl,
+        certificateUrl: dto.certificateUrl,
+        profilePhotoUrl: dto.profilePhotoUrl,
         documentRefs: dto.documentRefs ?? [],
         updatedAt: new Date(),
       },
@@ -78,25 +86,54 @@ export class VerificationService {
   }
 
   async reviewApplication(applicationId: string, adminId: string, dto: ReviewDecisionDto) {
-    const app = await this.prisma.verificationApplication.findUnique({
-      where: { id: applicationId },
-    });
+    const app = await this.prisma.verificationApplication.findUnique({ where: { id: applicationId } });
     if (!app) throw new NotFoundException('APPLICATION_NOT_FOUND');
     this.guard(app.status, dto.decision);
+
     const updated = await this.prisma.verificationApplication.update({
       where: { id: applicationId },
-      data: { status: dto.decision, reviewedAt: new Date() },
+      data: {
+        status: dto.decision,
+        reviewedAt: new Date(),
+        adminNotes: dto.reason,
+        rejectionReason: dto.decision === 'REJECTED' ? dto.reason : undefined,
+      },
     });
+
     await this.prisma.reviewDecision.create({
       data: { id: uuidv4(), applicationId, adminId, decision: dto.decision, reason: dto.reason },
     });
-    await this.events.publishDecision(
-      applicationId,
-      app.technicianId,
-      adminId,
-      dto.decision,
-      dto.reason,
-    );
+
+    // ── If APPROVED: activate the technician account in account-service ──
+    if (dto.decision === 'APPROVED') {
+      try {
+        const accountServiceUrl = this.config.get('ACCOUNT_SERVICE_URL', 'http://localhost:3001');
+        await axios.patch(
+          `${accountServiceUrl}/api/v1/admin/users/${app.technicianId}/activate`,
+          {},
+          { headers: { 'x-internal-service': 'tv-service' } },
+        );
+      } catch (err) {
+        // Log but don't fail — admin can manually activate
+        console.error('[VerificationService] Failed to activate account:', err);
+      }
+    }
+
+    // ── If REJECTED or SUSPENDED: suspend the account ──
+    if (dto.decision === 'REJECTED' || dto.decision === 'REVOKED') {
+      try {
+        const accountServiceUrl = this.config.get('ACCOUNT_SERVICE_URL', 'http://localhost:3001');
+        await axios.patch(
+          `${accountServiceUrl}/api/v1/admin/users/${app.technicianId}/suspend`,
+          {},
+          { headers: { 'x-internal-service': 'tv-service' } },
+        );
+      } catch (err) {
+        console.error('[VerificationService] Failed to suspend account:', err);
+      }
+    }
+
+    await this.events.publishDecision(applicationId, app.technicianId, adminId, dto.decision, dto.reason);
     return updated;
   }
 
@@ -121,6 +158,13 @@ export class VerificationService {
     return this.prisma.verificationApplication.findMany({
       where: { status: { in: ['PENDING_REVIEW', 'RESUBMITTED'] } },
       orderBy: { submittedAt: 'asc' },
+    });
+  }
+
+  async listAll() {
+    return this.prisma.verificationApplication.findMany({
+      include: { decisions: { orderBy: { createdAt: 'desc' } } },
+      orderBy: { createdAt: 'desc' },
     });
   }
 

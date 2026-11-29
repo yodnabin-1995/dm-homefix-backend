@@ -12,11 +12,24 @@ model VerificationApplication {
   id                String    @id @default(uuid())
   technicianId      String
   status            String    @default("DRAFT")
+
+  // Professional details
   bio               String
   experienceYears   Int       @default(0)
   serviceCategories String[]
   serviceArea       String
+  phoneNumber       String?
+
+  // Document storage keys (MinIO object keys)
+  nationalIdUrl     String?
+  certificateUrl    String?
+  profilePhotoUrl   String?
   documentRefs      String[]
+
+  // Admin review fields
+  adminNotes        String?
+  rejectionReason   String?
+
   submittedAt       DateTime?
   reviewedAt        DateTime?
   createdAt         DateTime  @default(now())

@@ -60,6 +60,13 @@ export class VerificationController {
     return this.svc.getMyApplications(req.user.sub);
   }
 
+  @Get('applications/all')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: list ALL verification applications' })
+  all() {
+    return this.svc.listAll();
+  }
+
   @Get('applications/pending')
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: list all PENDING_REVIEW applications' })
