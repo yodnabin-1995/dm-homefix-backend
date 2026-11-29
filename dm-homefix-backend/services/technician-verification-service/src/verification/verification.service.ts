@@ -104,7 +104,7 @@ export class VerificationService {
       data: { id: uuidv4(), applicationId, adminId, decision: dto.decision, reason: dto.reason },
     });
 
-    // ── If APPROVED: activate the technician account in account-service ──
+    // ── If APPROVED: activate the technician account AND set initial trust score ──
     if (dto.decision === 'APPROVED') {
       try {
         const accountServiceUrl = this.config.get('ACCOUNT_SERVICE_URL', 'http://localhost:3001');
@@ -113,9 +113,14 @@ export class VerificationService {
           {},
           { headers: { 'x-internal-service': 'tv-service' } },
         );
+        // Set baseline trust score: 40 pts for verified badge
+        await axios.patch(
+          `${accountServiceUrl}/api/v1/admin/users/${app.technicianId}/trust-score`,
+          {},
+          { headers: { 'x-internal-service': 'tv-service' } },
+        );
       } catch (err) {
-        // Log but don't fail — admin can manually activate
-        console.error('[VerificationService] Failed to activate account:', err);
+        console.error('[VerificationService] Failed to activate/score account:', err);
       }
     }
 

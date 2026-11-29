@@ -98,6 +98,13 @@ export class AdminUsersController {
     return this.usersService.setStatus(id, AccountStatus.DEACTIVATED);
   }
 
+  @Patch(':id/trust-score')
+  @ApiOperation({ summary: 'Set trust score for a verified technician' })
+  setTrustScore(@Param('id') id: string) {
+    // Called by tv-service after approval — sets baseline verified score (40)
+    return this.usersService.updateTrustScore(id, 0, 0, true);
+  }
+
   @Get('pending-review')
   @ApiOperation({ summary: 'List technicians pending admin review' })
   pendingReview() {
