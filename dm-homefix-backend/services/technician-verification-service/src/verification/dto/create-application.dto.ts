@@ -1,4 +1,4 @@
-import { IsString, IsInt, Min, Max, IsArray, IsOptional, MaxLength, IsPhoneNumber } from 'class-validator';
+import { IsString, IsInt, Min, Max, IsArray, IsOptional, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateApplicationDto {

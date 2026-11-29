@@ -139,10 +139,9 @@ export class UsersService {
       ),
       100,
     );
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return this.prisma.account.update({
+    return this.prisma.account.updateMany({
       where: { id: technicianId },
-      data: { trustScore: score, avgRating, totalJobs } as any,
+      data: { trustScore: score, avgRating, totalJobs },
     });
   }
 
