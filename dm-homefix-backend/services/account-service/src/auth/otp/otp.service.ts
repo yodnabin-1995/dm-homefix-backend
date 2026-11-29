@@ -38,7 +38,7 @@ export class OtpService {
     return Math.floor(100000 + Math.random() * 900000).toString();
   }
 
-  async sendOtp(accountId: string, identifier: string): Promise<void> {
+  async sendOtp(accountId: string, identifier: string): Promise<string> {
     const otp = this.generateOtp();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
@@ -55,16 +55,22 @@ export class OtpService {
     const channel = this.config.get<string>('OTP_CHANNEL', 'mock');
 
     if (channel === 'email') {
-      await this.sendEmailOtp(identifier, otp);
+      const sent = await this.sendEmailOtp(identifier, otp);
+      if (!sent) {
+        // Email failed — return OTP so caller can include it in dev response
+        this.logger.warn(`[FALLBACK OTP] For ${identifier}: ${otp}`);
+        return otp;
+      }
+      return '';
     } else {
-      // DEV MOCK — always log to console
       this.logger.warn(
         `[DEV MOCK OTP] Account: ${accountId} | Identifier: ${identifier} | OTP: ${otp}`,
       );
+      return otp;
     }
   }
 
-  private async sendEmailOtp(to: string, otp: string): Promise<void> {
+  private async sendEmailOtp(to: string, otp: string): Promise<boolean> {
     const host = this.config.get<string>('EMAIL_HOST', 'smtp.gmail.com');
     const port = parseInt(this.config.get<string>('EMAIL_PORT', '587'), 10);
     const user = this.config.get<string>('EMAIL_USER');
@@ -73,8 +79,7 @@ export class OtpService {
 
     if (!user || !pass) {
       this.logger.error('EMAIL_USER or EMAIL_PASS not configured. OTP not sent.');
-      this.logger.warn(`[FALLBACK OTP] For ${to}: ${otp}`);
-      return;
+      return false;
     }
 
     const transporter = createTransport({
@@ -118,10 +123,10 @@ export class OtpService {
         text: `Your DM HomeFix verification code is: ${otp}\n\nThis code expires in 10 minutes.\n\nIf you did not register on DM HomeFix, please ignore this email.\n\nDM HomeFix — Debre Markos, Ethiopia`,
       });
       this.logger.log(`✅ OTP email sent to: ${to}`);
+      return true;
     } catch (err) {
       this.logger.error(`❌ Failed to send OTP email to ${to}: ${err}`);
-      // Log as fallback so user isn't stuck
-      this.logger.warn(`[FALLBACK OTP] For ${to}: ${otp}`);
+      return false;
     }
   }
 

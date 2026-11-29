@@ -59,12 +59,20 @@ export class AuthService {
 
     const account = await this.prisma.account.create({ data });
     const identifier = dto.email ?? dto.phone!;
-    await this.otpService.sendOtp(account.id, identifier);
+    const fallbackOtp = await this.otpService.sendOtp(account.id, identifier);
 
-    return {
+    const response: { message: string; accountId: string; otp?: string } = {
       message: 'Registration successful. Please verify your contact.',
       accountId: account.id,
     };
+
+    // Include OTP in response only when email could not be delivered
+    // (dev/fallback mode) so user is never stuck
+    if (fallbackOtp) {
+      response.otp = fallbackOtp;
+    }
+
+    return response;
   }
 
   async validateCredentials(identifier: string, password: string) {
