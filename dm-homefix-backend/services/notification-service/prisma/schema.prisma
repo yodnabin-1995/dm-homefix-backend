@@ -13,10 +13,13 @@ model Notification {
   recipientId String
   channel     String
   language    String   @default("en")
+  type        String   @default("GENERAL")
   subject     String
   body        String
   status      String   @default("PENDING")
+  read        Boolean  @default(false)
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@map("notifications")
 }

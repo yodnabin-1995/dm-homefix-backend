@@ -2,9 +2,10 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { NotificationService } from './notification.service';
-import { NotificationController } from './notification.controller';
+import { NotificationController, InternalNotificationController } from './notification.controller';
 import { MockNotificationAdapter } from './adapters/mock-notification.adapter';
 import { JwtStrategy } from './strategies/jwt.strategy';
+
 @Module({
   imports: [
     JwtModule.registerAsync({
@@ -13,7 +14,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       inject: [ConfigService],
     }),
   ],
-  controllers: [NotificationController],
+  controllers: [NotificationController, InternalNotificationController],
   providers: [NotificationService, MockNotificationAdapter, JwtStrategy],
 })
 export class NotificationModule {}

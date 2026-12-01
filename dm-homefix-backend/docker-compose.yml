@@ -184,6 +184,8 @@
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-dmhomefix}:${RABBITMQ_PASS:-dmhomefix_dev}@rabbitmq:5672
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       TECHNICIAN_VERIFICATION_SERVICE_URL: http://technician-verification-service:3002
+      NOTIFICATION_SERVICE_URL: http://notification-service:3009
+      INTERNAL_SERVICE_KEY: dm-homefix-internal
     ports:
       - '3004:3004'
     depends_on:
@@ -273,6 +275,7 @@
       DATABASE_URL: postgresql://${POSTGRES_USER:-dmhomefix}:${POSTGRES_PASSWORD:-dmhomefix_dev}@postgres:5432/notification_db
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       NOTIFICATION_CHANNEL: ${NOTIFICATION_CHANNEL:-mock}
+      INTERNAL_SERVICE_KEY: dm-homefix-internal
     ports:
       - '3009:3009'
     depends_on:

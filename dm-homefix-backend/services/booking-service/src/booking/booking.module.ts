@@ -4,7 +4,9 @@ import { HttpModule } from '@nestjs/axios';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BookingService } from './booking.service';
 import { BookingController } from './booking.controller';
+import { NotificationClient } from './notification.client';
 import { JwtStrategy } from './strategies/jwt.strategy';
+
 @Module({
   imports: [
     HttpModule,
@@ -15,6 +17,6 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     }),
   ],
   controllers: [BookingController],
-  providers: [BookingService, JwtStrategy],
+  providers: [BookingService, NotificationClient, JwtStrategy],
 })
 export class BookingModule {}

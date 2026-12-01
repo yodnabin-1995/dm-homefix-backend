@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MockNotificationAdapter } from './adapters/mock-notification.adapter';
 import { SendNotificationDto } from './dto/send-notification.dto';
@@ -19,9 +19,11 @@ export class NotificationService {
         recipientId: dto.recipientId,
         channel: dto.channel,
         language: dto.language,
+        type: dto.type ?? 'GENERAL',
         subject: dto.subject,
         body: dto.body,
         status: 'SENT',
+        read: false,
       },
     });
   }
@@ -31,5 +33,43 @@ export class NotificationService {
       where: { recipientId },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async getUnreadCount(recipientId: string): Promise<{ count: number }> {
+    const count = await this.prisma.notification.count({
+      where: { recipientId, read: false },
+    });
+    return { count };
+  }
+
+  async markRead(id: string, recipientId: string) {
+    const notif = await this.prisma.notification.findUnique({ where: { id } });
+    if (!notif) throw new NotFoundException('Notification not found');
+    if (notif.recipientId !== recipientId) throw new NotFoundException('Notification not found');
+    return this.prisma.notification.update({
+      where: { id },
+      data: { read: true },
+    });
+  }
+
+  async markAllRead(recipientId: string) {
+    const result = await this.prisma.notification.updateMany({
+      where: { recipientId, read: false },
+      data: { read: true },
+    });
+    return { updated: result.count };
+  }
+
+  async deleteOne(id: string, recipientId: string) {
+    const notif = await this.prisma.notification.findUnique({ where: { id } });
+    if (!notif) throw new NotFoundException('Notification not found');
+    if (notif.recipientId !== recipientId) throw new NotFoundException('Notification not found');
+    await this.prisma.notification.delete({ where: { id } });
+    return { deleted: true };
+  }
+
+  async deleteAll(recipientId: string) {
+    const result = await this.prisma.notification.deleteMany({ where: { recipientId } });
+    return { deleted: result.count };
   }
 }
