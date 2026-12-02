@@ -12,12 +12,19 @@ export class StorageService implements OnModuleInit {
   private readonly logger = new Logger(StorageService.name);
   private readonly client: Minio.Client;
   private readonly region: string;
+  private readonly publicEndpoint: string;
+  private readonly port: number;
 
   constructor(private config: ConfigService) {
     this.region = config.get<string>('MINIO_REGION', 'us-east-1');
+    this.port = parseInt(config.get<string>('MINIO_PORT', '9000'), 10);
+
+    // Use public host (localhost) for signing so presigned URLs work in browser
+    this.publicEndpoint = config.get<string>('MINIO_PUBLIC_HOST', 'localhost');
+
     this.client = new Minio.Client({
-      endPoint: config.get<string>('MINIO_ENDPOINT', 'localhost'),
-      port: parseInt(config.get<string>('MINIO_PORT', '9000'), 10),
+      endPoint: this.publicEndpoint,
+      port: this.port,
       useSSL: config.get<string>('MINIO_USE_SSL', 'false') === 'true',
       accessKey: config.get<string>('MINIO_ACCESS_KEY', 'dmhomefix'),
       secretKey: config.get<string>('MINIO_SECRET_KEY', 'dmhomefix_dev'),
@@ -60,14 +67,7 @@ export class StorageService implements OnModuleInit {
   }
 
   async getPresignedUrl(bucket: string, objectKey: string, expirySeconds = 3600): Promise<string> {
-    const url = await this.client.presignedGetObject(bucket, objectKey, expirySeconds);
-    // Replace internal Docker hostname with public localhost so browser can reach MinIO
-    const internalHost = this.config.get<string>('MINIO_ENDPOINT', 'localhost');
-    const publicHost   = this.config.get<string>('MINIO_PUBLIC_HOST', 'localhost');
-    const internalPort = this.config.get<string>('MINIO_PORT', '9000');
-    return url
-      .replace(`http://${internalHost}:${internalPort}`, `http://${publicHost}:${internalPort}`)
-      .replace(`https://${internalHost}:${internalPort}`, `http://${publicHost}:${internalPort}`);
+    return this.client.presignedGetObject(bucket, objectKey, expirySeconds);
   }
 
   async deleteFile(bucket: string, objectKey: string): Promise<void> {
