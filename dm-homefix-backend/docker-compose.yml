@@ -144,6 +144,7 @@
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-dmhomefix}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-dmhomefix_dev}
       MINIO_REGION: ${MINIO_REGION:-us-east-1}
+      MINIO_PUBLIC_HOST: localhost
     ports:
       - '3002:3002'
     depends_on:

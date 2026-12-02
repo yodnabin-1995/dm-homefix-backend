@@ -60,7 +60,14 @@ export class StorageService implements OnModuleInit {
   }
 
   async getPresignedUrl(bucket: string, objectKey: string, expirySeconds = 3600): Promise<string> {
-    return this.client.presignedGetObject(bucket, objectKey, expirySeconds);
+    const url = await this.client.presignedGetObject(bucket, objectKey, expirySeconds);
+    // Replace internal Docker hostname with public localhost so browser can reach MinIO
+    const internalHost = this.config.get<string>('MINIO_ENDPOINT', 'localhost');
+    const publicHost   = this.config.get<string>('MINIO_PUBLIC_HOST', 'localhost');
+    const internalPort = this.config.get<string>('MINIO_PORT', '9000');
+    return url
+      .replace(`http://${internalHost}:${internalPort}`, `http://${publicHost}:${internalPort}`)
+      .replace(`https://${internalHost}:${internalPort}`, `http://${publicHost}:${internalPort}`);
   }
 
   async deleteFile(bucket: string, objectKey: string): Promise<void> {
