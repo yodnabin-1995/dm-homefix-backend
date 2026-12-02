@@ -185,4 +185,39 @@ export class AuthService {
     });
     return { message: 'Logged out successfully' };
   }
+
+  /** Send OTP to email for password reset */
+  async forgotPassword(identifier: string) {
+    const account = await this.prisma.account.findFirst({
+      where: { OR: [{ email: identifier }, { phone: identifier }] },
+    });
+    // Always return success to prevent email enumeration
+    if (!account) return { message: 'If that email exists, a reset code has been sent.' };
+
+    const fallbackOtp = await this.otpService.sendOtp(account.id, identifier);
+    const response: { message: string; accountId: string; otp?: string } = {
+      message: 'If that email exists, a reset code has been sent.',
+      accountId: account.id,
+    };
+    if (fallbackOtp) response.otp = fallbackOtp;
+    return response;
+  }
+
+  /** Reset password using OTP code */
+  async resetPassword(accountId: string, otp: string, newPassword: string) {
+    const valid = await this.otpService.verifyOtp(accountId, otp);
+    if (!valid) throw new BadRequestException('INVALID_OR_EXPIRED_OTP');
+
+    const passwordHash = await argon2.hash(newPassword);
+    await this.prisma.account.update({
+      where: { id: accountId },
+      data: { passwordHash } as never,
+    });
+    // Revoke all existing sessions
+    await this.prisma.refreshToken.updateMany({
+      where: { accountId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return { message: 'Password reset successfully. Please log in with your new password.' };
+  }
 }

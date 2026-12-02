@@ -162,7 +162,7 @@ export class BookingService {
   }
 
   // ── Update booking status ─────────────────────────────────────────────────
-  async updateStatus(id: string, newStatus: string, userId: string, role: string) {
+  async updateStatus(id: string, newStatus: string, _userId: string, _role: string) {
     const b = await this.prisma.booking.findUnique({ where: { id } });
     if (!b) throw new NotFoundException('BOOKING_NOT_FOUND');
 
