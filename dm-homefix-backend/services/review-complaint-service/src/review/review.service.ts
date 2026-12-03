@@ -1,4 +1,9 @@
-import { Injectable, ConflictException, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { JobClient } from './job.client';
@@ -21,7 +26,9 @@ export class ReviewService {
 
     // ── Guard 2: job must be completed ────────────────────────────────────
     if (job.status !== 'COMPLETED') {
-      throw new BadRequestException('JOB_NOT_COMPLETED — reviews can only be submitted after the job is completed');
+      throw new BadRequestException(
+        'JOB_NOT_COMPLETED — reviews can only be submitted after the job is completed',
+      );
     }
 
     // ── Guard 3: prevent duplicate ────────────────────────────────────────
@@ -44,15 +51,15 @@ export class ReviewService {
 
     // Publish event — notification-service will notify the technician
     this.events.publish({
-      eventId:      uuidv4(),
-      eventType:    REVIEW_EVENTS.SUBMITTED,
+      eventId: uuidv4(),
+      eventType: REVIEW_EVENTS.SUBMITTED,
       eventVersion: '1.0',
-      occurredAt:   new Date().toISOString(),
-      reviewId:     review.id,
-      jobId:        dto.jobId,
+      occurredAt: new Date().toISOString(),
+      reviewId: review.id,
+      jobId: dto.jobId,
       customerId,
       technicianId: job.technicianId,
-      rating:       dto.rating,
+      rating: dto.rating,
     } satisfies ReviewSubmittedEvent);
 
     return review;

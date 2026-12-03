@@ -25,7 +25,10 @@ import { ConfigService } from '@nestjs/config';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('jobs')
 export class JobController {
-  constructor(private svc: JobService, private config: ConfigService) {}
+  constructor(
+    private svc: JobService,
+    private config: ConfigService,
+  ) {}
 
   @Post()
   @Roles('ADMIN')
@@ -71,7 +74,10 @@ export class JobController {
 @ApiTags('jobs-internal')
 @Controller('jobs')
 export class JobInternalController {
-  constructor(private svc: JobService, private config: ConfigService) {}
+  constructor(
+    private svc: JobService,
+    private config: ConfigService,
+  ) {}
 
   private assertInternal(key: string | undefined) {
     const expected = this.config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
@@ -80,20 +86,14 @@ export class JobInternalController {
 
   @Post('internal')
   @ApiOperation({ summary: 'Internal: create job from quote acceptance' })
-  createInternal(
-    @Body() dto: CreateJobDto,
-    @Headers('x-internal-service') key: string,
-  ) {
+  createInternal(@Body() dto: CreateJobDto, @Headers('x-internal-service') key: string) {
     this.assertInternal(key);
     return this.svc.createJob(dto);
   }
 
   @Get('internal/:id')
   @ApiOperation({ summary: 'Internal: get job details for other services' })
-  getInternal(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Headers('x-internal-service') key: string,
-  ) {
+  getInternal(@Param('id', ParseUUIDPipe) id: string, @Headers('x-internal-service') key: string) {
     this.assertInternal(key);
     return this.svc.getJob(id);
   }

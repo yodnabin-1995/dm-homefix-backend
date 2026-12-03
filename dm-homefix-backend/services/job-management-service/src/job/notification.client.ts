@@ -18,7 +18,10 @@ export class NotificationClient {
   private readonly url: string;
   private readonly key: string;
 
-  constructor(private http: HttpService, private config: ConfigService) {
+  constructor(
+    private http: HttpService,
+    private config: ConfigService,
+  ) {
     this.url = config.get('NOTIFICATION_SERVICE_URL', 'http://localhost:3009');
     this.key = config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
   }

@@ -13,7 +13,10 @@ export class BookingClient {
   private readonly url: string;
   private readonly key: string;
 
-  constructor(private http: HttpService, private config: ConfigService) {
+  constructor(
+    private http: HttpService,
+    private config: ConfigService,
+  ) {
     this.url = config.get('BOOKING_SERVICE_URL', 'http://localhost:3004');
     this.key = config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
   }
@@ -34,7 +37,9 @@ export class BookingClient {
   }
 
   /** Fetch booking details (customerId, serviceCategoryId, location) */
-  async getBooking(bookingId: string): Promise<{ customerId: string; serviceCategoryId: string; location: string } | null> {
+  async getBooking(
+    bookingId: string,
+  ): Promise<{ customerId: string; serviceCategoryId: string; location: string } | null> {
     try {
       const res = await firstValueFrom(
         this.http.get(`${this.url}/api/v1/bookings/${bookingId}/internal`, {

@@ -23,12 +23,12 @@ import { firstValueFrom } from 'rxjs';
 
 const CANCEL_ALLOWED = ['PENDING', 'CONFIRMED'];
 const VALID_TRANSITIONS: Record<string, string[]> = {
-  PENDING:    ['CONFIRMED', 'ASSIGNED', 'CANCELLED'],  // PENDING→ASSIGNED allowed for self-accept
-  CONFIRMED:  ['ASSIGNED',  'CANCELLED'],
-  ASSIGNED:   ['IN_PROGRESS','CANCELLED'],
-  IN_PROGRESS:['COMPLETED'],
-  COMPLETED:  [],
-  CANCELLED:  [],
+  PENDING: ['CONFIRMED', 'ASSIGNED', 'CANCELLED'], // PENDING→ASSIGNED allowed for self-accept
+  CONFIRMED: ['ASSIGNED', 'CANCELLED'],
+  ASSIGNED: ['IN_PROGRESS', 'CANCELLED'],
+  IN_PROGRESS: ['COMPLETED'],
+  COMPLETED: [],
+  CANCELLED: [],
 };
 
 @Injectable()
@@ -45,8 +45,8 @@ export class BookingService {
     private notif: NotificationClient,
     private events: EventPublisher,
   ) {
-    this.tvUrl       = config.get('TECHNICIAN_VERIFICATION_SERVICE_URL', 'http://localhost:3002');
-    this.paymentUrl  = config.get('PAYMENT_SERVICE_URL', 'http://localhost:3007');
+    this.tvUrl = config.get('TECHNICIAN_VERIFICATION_SERVICE_URL', 'http://localhost:3002');
+    this.paymentUrl = config.get('PAYMENT_SERVICE_URL', 'http://localhost:3007');
     this.internalKey = config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
   }
 
@@ -257,7 +257,9 @@ export class BookingService {
         });
       }
       // Auto-trigger payment for completed booking
-      this.triggerPayment(id).catch(() => {/* silent — payment-service logs its own errors */});
+      this.triggerPayment(id).catch(() => {
+        /* silent — payment-service logs its own errors */
+      });
     }
 
     // Publish domain event for every status change
@@ -286,7 +288,7 @@ export class BookingService {
   }
 
   // ── Technician: browse open bookings they can accept ─────────────────────
-  async findOpen(technicianId: string) {
+  async findOpen(_technicianId: string) {
     // Show PENDING bookings not yet assigned to anyone
     return this.prisma.booking.findMany({
       where: {
@@ -305,8 +307,7 @@ export class BookingService {
     // Only PENDING or CONFIRMED bookings with no technician yet
     if (!['PENDING', 'CONFIRMED'].includes(b.status))
       throw new BadRequestException(`BOOKING_NOT_AVAILABLE: status is ${b.status}`);
-    if (b.technicianId)
-      throw new BadRequestException('BOOKING_ALREADY_ASSIGNED');
+    if (b.technicianId) throw new BadRequestException('BOOKING_ALREADY_ASSIGNED');
 
     // Verify the technician is eligible
     try {
@@ -391,7 +392,10 @@ export class BookingService {
   async syncStatusFromJob(id: string, newStatus: string) {
     const b = await this.prisma.booking.findUnique({ where: { id } });
     if (!b) throw new NotFoundException('BOOKING_NOT_FOUND');
-    const updated = await this.prisma.booking.update({ where: { id }, data: { status: newStatus } });
+    const updated = await this.prisma.booking.update({
+      where: { id },
+      data: { status: newStatus },
+    });
     if (newStatus === 'COMPLETED') {
       this.triggerPayment(id).catch(() => {});
     }

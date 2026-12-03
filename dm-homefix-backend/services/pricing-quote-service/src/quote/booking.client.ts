@@ -10,10 +10,13 @@ export class BookingClient {
   private readonly jobUrl: string;
   private readonly key: string;
 
-  constructor(private http: HttpService, private config: ConfigService) {
+  constructor(
+    private http: HttpService,
+    private config: ConfigService,
+  ) {
     this.bookingUrl = config.get('BOOKING_SERVICE_URL', 'http://localhost:3004');
-    this.jobUrl     = config.get('JOB_MANAGEMENT_SERVICE_URL', 'http://localhost:3006');
-    this.key        = config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
+    this.jobUrl = config.get('JOB_MANAGEMENT_SERVICE_URL', 'http://localhost:3006');
+    this.key = config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
   }
 
   /** Assign technician on the booking (CONFIRMED → ASSIGNED) via booking-service internal endpoint */
@@ -27,18 +30,21 @@ export class BookingClient {
         ),
       );
     } catch (err) {
-      this.logger.warn(`Failed to assign technician ${technicianId} to booking ${bookingId}: ${err}`);
+      this.logger.warn(
+        `Failed to assign technician ${technicianId} to booking ${bookingId}: ${err}`,
+      );
     }
   }
 
   /** Get booking details */
-  async getBooking(bookingId: string): Promise<{ customerId: string; serviceCategoryId: string; technicianId?: string } | null> {
+  async getBooking(
+    bookingId: string,
+  ): Promise<{ customerId: string; serviceCategoryId: string; technicianId?: string } | null> {
     try {
       const res = await firstValueFrom(
-        this.http.get(
-          `${this.bookingUrl}/api/v1/bookings/${bookingId}/internal`,
-          { headers: { 'x-internal-service': this.key } },
-        ),
+        this.http.get(`${this.bookingUrl}/api/v1/bookings/${bookingId}/internal`, {
+          headers: { 'x-internal-service': this.key },
+        }),
       );
       return res.data;
     } catch {

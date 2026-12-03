@@ -29,15 +29,23 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleDestroy() {
-    try { await this.ch?.close(); } catch { /* ignore */ }
-    try { await this.conn?.close(); } catch { /* ignore */ }
+    try {
+      await this.ch?.close();
+    } catch {
+      /* ignore */
+    }
+    try {
+      await this.conn?.close();
+    } catch {
+      /* ignore */
+    }
   }
 
   private async connect(retries = 5): Promise<void> {
     for (let i = 0; i < retries; i++) {
       try {
         this.conn = await amqplib.connect(this.url);
-        this.ch   = await this.conn.createChannel();
+        this.ch = await this.conn.createChannel();
         await this.ch.assertExchange(EXCHANGE, 'topic', { durable: true });
         this.logger.log(`RabbitMQ publisher connected — exchange "${EXCHANGE}" ready`);
 
@@ -52,7 +60,7 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
         return;
       } catch (err) {
         this.logger.warn(`RabbitMQ connect attempt ${i + 1}/${retries} failed: ${err}`);
-        await new Promise(r => setTimeout(r, 3000 * (i + 1)));
+        await new Promise((r) => setTimeout(r, 3000 * (i + 1)));
       }
     }
     this.logger.error('Could not connect to RabbitMQ after retries — events will be dropped');
@@ -63,7 +71,7 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
     this.reconnectTimer = setTimeout(async () => {
       this.reconnectTimer = null;
       this.conn = null;
-      this.ch   = null;
+      this.ch = null;
       await this.connect();
     }, 5000);
   }
@@ -79,9 +87,9 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
     try {
       const payload = Buffer.from(JSON.stringify(event));
       this.ch.publish(EXCHANGE, event.eventType, payload, {
-        persistent:   true,
-        contentType:  'application/json',
-        timestamp:    Date.now(),
+        persistent: true,
+        contentType: 'application/json',
+        timestamp: Date.now(),
       });
       this.logger.debug(`Published: ${event.eventType}`);
     } catch (err) {

@@ -16,7 +16,7 @@ const ROUTING_KEYS = [
 ];
 
 const EXCHANGE = 'dm.homefix.events';
-const QUEUE    = 'notification.queue';
+const QUEUE = 'notification.queue';
 
 @Injectable()
 export class EventConsumerService implements OnModuleInit, OnModuleDestroy {
@@ -32,18 +32,28 @@ export class EventConsumerService implements OnModuleInit, OnModuleDestroy {
     this.url = config.get('RABBITMQ_URL', 'amqp://guest:guest@localhost:5672');
   }
 
-  async onModuleInit() { await this.connect(); }
+  async onModuleInit() {
+    await this.connect();
+  }
 
   async onModuleDestroy() {
-    try { await this.ch?.close(); } catch { /* ignore */ }
-    try { await this.conn?.close(); } catch { /* ignore */ }
+    try {
+      await this.ch?.close();
+    } catch {
+      /* ignore */
+    }
+    try {
+      await this.conn?.close();
+    } catch {
+      /* ignore */
+    }
   }
 
   private async connect(retries = 10): Promise<void> {
     for (let i = 0; i < retries; i++) {
       try {
         this.conn = await amqplib.connect(this.url);
-        this.ch   = await this.conn.createChannel();
+        this.ch = await this.conn.createChannel();
 
         await this.ch.assertExchange(EXCHANGE, 'topic', { durable: true });
         await this.ch.assertQueue(QUEUE, { durable: true });
@@ -77,7 +87,7 @@ export class EventConsumerService implements OnModuleInit, OnModuleDestroy {
         return;
       } catch (err) {
         this.logger.warn(`RabbitMQ connect attempt ${i + 1}/${retries} failed: ${err}`);
-        await new Promise(r => setTimeout(r, 4000));
+        await new Promise((r) => setTimeout(r, 4000));
       }
     }
     this.logger.error('Could not connect to RabbitMQ — notification consumer inactive');
@@ -89,46 +99,76 @@ export class EventConsumerService implements OnModuleInit, OnModuleDestroy {
     this.logger.debug(`Handling event: ${type}`);
 
     switch (type) {
-
       case 'booking.created':
-        await this.send(event.customerId as string, 'BOOKING', 'Booking Received',
-          `Your booking for ${event.serviceCategoryId} has been received. We will assign a technician shortly.`);
+        await this.send(
+          event.customerId as string,
+          'BOOKING',
+          'Booking Received',
+          `Your booking for ${event.serviceCategoryId} has been received. We will assign a technician shortly.`,
+        );
         break;
 
       case 'booking.cancelled':
-        await this.send(event.customerId as string, 'BOOKING', 'Booking Cancelled',
-          `Your ${event.serviceCategoryId} booking has been cancelled.`);
+        await this.send(
+          event.customerId as string,
+          'BOOKING',
+          'Booking Cancelled',
+          `Your ${event.serviceCategoryId} booking has been cancelled.`,
+        );
         if (event.technicianId) {
-          await this.send(event.technicianId as string, 'JOB', 'Booking Cancelled',
-            `A customer cancelled their ${event.serviceCategoryId} booking. No action needed.`);
+          await this.send(
+            event.technicianId as string,
+            'JOB',
+            'Booking Cancelled',
+            `A customer cancelled their ${event.serviceCategoryId} booking. No action needed.`,
+          );
         }
         break;
 
       case 'booking.assigned':
-        await this.send(event.customerId as string, 'BOOKING', 'Technician Assigned',
-          `A verified technician has been assigned to your ${event.serviceCategoryId} booking.`);
-        await this.send(event.technicianId as string, 'JOB', 'New Job Assigned',
-          `You have a new ${event.serviceCategoryId} job at ${event.location}. Check your jobs page.`);
+        await this.send(
+          event.customerId as string,
+          'BOOKING',
+          'Technician Assigned',
+          `A verified technician has been assigned to your ${event.serviceCategoryId} booking.`,
+        );
+        await this.send(
+          event.technicianId as string,
+          'JOB',
+          'New Job Assigned',
+          `You have a new ${event.serviceCategoryId} job at ${event.location}. Check your jobs page.`,
+        );
         break;
 
       case 'booking.status_changed':
         if (event.newStatus === 'CONFIRMED') {
-          await this.send(event.customerId as string, 'BOOKING', 'Booking Confirmed',
-            `Your ${event.serviceCategoryId} booking is confirmed. We're finding the best technician.`);
+          await this.send(
+            event.customerId as string,
+            'BOOKING',
+            'Booking Confirmed',
+            `Your ${event.serviceCategoryId} booking is confirmed. We're finding the best technician.`,
+          );
         }
         break;
 
       case 'job.status_changed':
         if (event.newStatus === 'COMPLETED' && event.customerId) {
-          await this.send(event.customerId as string, 'JOB', 'Service Completed ✓',
-            'Your service has been completed. Please rate your experience.');
+          await this.send(
+            event.customerId as string,
+            'JOB',
+            'Service Completed ✓',
+            'Your service has been completed. Please rate your experience.',
+          );
         }
         break;
 
       case 'review.submitted':
-        await this.send(event.technicianId as string, 'REVIEW',
+        await this.send(
+          event.technicianId as string,
+          'REVIEW',
           `You received a ${event.rating}★ review`,
-          `A customer rated your service ${event.rating} out of 5 stars.`);
+          `A customer rated your service ${event.rating} out of 5 stars.`,
+        );
         break;
 
       case 'payment.status_changed':
@@ -142,7 +182,14 @@ export class EventConsumerService implements OnModuleInit, OnModuleDestroy {
 
   private async send(recipientId: string, type: string, subject: string, body: string) {
     try {
-      await this.notif.send({ recipientId, type, subject, body, channel: 'in-app', language: 'en' });
+      await this.notif.send({
+        recipientId,
+        type,
+        subject,
+        body,
+        channel: 'in-app',
+        language: 'en',
+      });
     } catch (err) {
       this.logger.warn(`Notification send failed for ${recipientId}: ${err}`);
     }

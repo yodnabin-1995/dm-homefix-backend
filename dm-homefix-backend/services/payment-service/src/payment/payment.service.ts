@@ -64,7 +64,11 @@ export class PaymentService {
     const amountMinorUnits = 50000;
     const currency = 'ETB';
 
-    const { providerRef } = await this.adapter.initiatePayment(bookingId, amountMinorUnits, currency);
+    const { providerRef } = await this.adapter.initiatePayment(
+      bookingId,
+      amountMinorUnits,
+      currency,
+    );
     const payment = await this.prisma.payment.create({
       data: {
         id: uuidv4(),
@@ -119,17 +123,20 @@ export class PaymentService {
       where: { providerRef: result.providerRef },
     });
     if (payment) {
-      await this.prisma.payment.update({ where: { id: payment.id }, data: { status: result.status } });
+      await this.prisma.payment.update({
+        where: { id: payment.id },
+        data: { status: result.status },
+      });
 
       // Publish event
       this.events.publish({
-        eventId:      uuidv4(),
-        eventType:    PAYMENT_EVENTS.STATUS_CHANGED,
+        eventId: uuidv4(),
+        eventType: PAYMENT_EVENTS.STATUS_CHANGED,
         eventVersion: '1.0',
-        occurredAt:   new Date().toISOString(),
-        paymentId:    payment.id,
-        bookingId:    payment.bookingId,
-        newStatus:    result.status,
+        occurredAt: new Date().toISOString(),
+        paymentId: payment.id,
+        bookingId: payment.bookingId,
+        newStatus: result.status,
       } satisfies PaymentStatusChangedEvent);
 
       // Notify on successful/failed webhook

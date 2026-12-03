@@ -16,7 +16,10 @@ export class JobClient {
   private readonly url: string;
   private readonly key: string;
 
-  constructor(private http: HttpService, private config: ConfigService) {
+  constructor(
+    private http: HttpService,
+    private config: ConfigService,
+  ) {
     this.url = config.get('JOB_MANAGEMENT_SERVICE_URL', 'http://localhost:3006');
     this.key = config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
   }

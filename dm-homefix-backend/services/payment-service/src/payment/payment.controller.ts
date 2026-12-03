@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Body, Param, UseGuards, ParseUUIDPipe, Headers, UnauthorizedException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  UseGuards,
+  ParseUUIDPipe,
+  Headers,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PaymentService } from './payment.service';
 import { InitiatePaymentDto } from './dto/initiate-payment.dto';
@@ -10,7 +20,10 @@ import { ConfigService } from '@nestjs/config';
 @ApiTags('payments')
 @Controller('payments')
 export class PaymentController {
-  constructor(private svc: PaymentService, private config: ConfigService) {}
+  constructor(
+    private svc: PaymentService,
+    private config: ConfigService,
+  ) {}
 
   @Post()
   @ApiBearerAuth()

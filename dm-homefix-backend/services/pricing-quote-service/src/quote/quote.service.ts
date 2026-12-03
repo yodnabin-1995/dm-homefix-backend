@@ -4,7 +4,11 @@ import { CreateQuoteDto } from './dto/create-quote.dto';
 import { NotificationClient } from './notification.client';
 import { BookingClient } from './booking.client';
 import { EventPublisher } from '@app/contracts/rabbitmq/event-publisher.service';
-import { QUOTE_EVENTS, QuoteSubmittedEvent, QuoteAcceptedEvent } from '@app/contracts/events/quote.events';
+import {
+  QUOTE_EVENTS,
+  QuoteSubmittedEvent,
+  QuoteAcceptedEvent,
+} from '@app/contracts/events/quote.events';
 import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
@@ -45,15 +49,15 @@ export class QuoteService {
 
     // Publish event
     this.events.publish({
-      eventId:          uuidv4(),
-      eventType:        QUOTE_EVENTS.SUBMITTED,
-      eventVersion:     '1.0',
-      occurredAt:       new Date().toISOString(),
-      quoteId:          quote.id,
-      bookingId:        dto.bookingId,
+      eventId: uuidv4(),
+      eventType: QUOTE_EVENTS.SUBMITTED,
+      eventVersion: '1.0',
+      occurredAt: new Date().toISOString(),
+      quoteId: quote.id,
+      bookingId: dto.bookingId,
       technicianId,
       amountMinorUnits: dto.amountMinorUnits,
-      currency:         dto.currency,
+      currency: dto.currency,
     } satisfies QuoteSubmittedEvent);
 
     return quote;
@@ -116,12 +120,12 @@ export class QuoteService {
 
     // Publish event
     this.events.publish({
-      eventId:      uuidv4(),
-      eventType:    QUOTE_EVENTS.ACCEPTED,
+      eventId: uuidv4(),
+      eventType: QUOTE_EVENTS.ACCEPTED,
       eventVersion: '1.0',
-      occurredAt:   new Date().toISOString(),
-      quoteId:      id,
-      bookingId:    q.bookingId,
+      occurredAt: new Date().toISOString(),
+      quoteId: id,
+      bookingId: q.bookingId,
     } satisfies QuoteAcceptedEvent);
 
     return accepted;

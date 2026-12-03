@@ -6,16 +6,22 @@ export class CreateReviewDto {
   @IsUUID()
   jobId: string;
 
-  @ApiPropertyOptional({ description: 'Ignored — server resolves technicianId from the job record' })
+  @ApiPropertyOptional({
+    description: 'Ignored — server resolves technicianId from the job record',
+  })
   @IsOptional()
   @IsUUID()
   technicianId?: string;
 
   @ApiProperty({ minimum: 1, maximum: 5 })
-  @IsInt() @Min(1) @Max(5)
+  @IsInt()
+  @Min(1)
+  @Max(5)
   rating: number;
 
   @ApiPropertyOptional()
-  @IsOptional() @IsString() @MaxLength(1000)
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
   comment?: string;
 }
