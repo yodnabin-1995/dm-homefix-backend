@@ -27,10 +27,11 @@ RUN apk add --no-cache openssl
 COPY --from=builder /app/package*.json ./
 RUN npm ci --omit=dev
 
-COPY --from=builder /app/dist/services/payment-service ./dist/services/payment-service
+COPY --from=builder /app/dist/services/payment-service/services/payment-service/src ./dist/services/payment-service/services/payment-service/src
+COPY --from=builder /app/dist/services/payment-service/libs ./dist/services/payment-service/libs
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/services/payment-service/prisma ./prisma
 
 EXPOSE 3007
-CMD ["node", "dist/services/payment-service/main"]
+CMD ["node", "dist/services/payment-service/services/payment-service/src/main"]

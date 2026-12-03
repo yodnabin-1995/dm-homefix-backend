@@ -27,10 +27,11 @@ RUN apk add --no-cache openssl
 COPY --from=builder /app/package*.json ./
 RUN npm ci --omit=dev
 
-COPY --from=builder /app/dist/services/booking-service ./dist/services/booking-service
+COPY --from=builder /app/dist/services/booking-service/services/booking-service/src ./dist/services/booking-service/services/booking-service/src
+COPY --from=builder /app/dist/services/booking-service/libs ./dist/services/booking-service/libs
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/services/booking-service/prisma ./prisma
 
 EXPOSE 3004
-CMD ["node", "dist/services/booking-service/main"]
+CMD ["node", "dist/services/booking-service/services/booking-service/src/main"]

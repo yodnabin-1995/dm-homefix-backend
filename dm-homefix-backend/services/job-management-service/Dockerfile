@@ -27,10 +27,11 @@ RUN apk add --no-cache openssl
 COPY --from=builder /app/package*.json ./
 RUN npm ci --omit=dev
 
-COPY --from=builder /app/dist/services/job-management-service ./dist/services/job-management-service
+COPY --from=builder /app/dist/services/job-management-service/services/job-management-service/src ./dist/services/job-management-service/services/job-management-service/src
+COPY --from=builder /app/dist/services/job-management-service/libs ./dist/services/job-management-service/libs
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/services/job-management-service/prisma ./prisma
 
 EXPOSE 3006
-CMD ["node", "dist/services/job-management-service/main"]
+CMD ["node", "dist/services/job-management-service/services/job-management-service/src/main"]

@@ -27,10 +27,11 @@ RUN apk add --no-cache openssl
 COPY --from=builder /app/package*.json ./
 RUN npm ci --omit=dev
 
-COPY --from=builder /app/dist/services/review-complaint-service ./dist/services/review-complaint-service
+COPY --from=builder /app/dist/services/review-complaint-service/services/review-complaint-service/src ./dist/services/review-complaint-service/services/review-complaint-service/src
+COPY --from=builder /app/dist/services/review-complaint-service/libs ./dist/services/review-complaint-service/libs
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/services/review-complaint-service/prisma ./prisma
 
 EXPOSE 3008
-CMD ["node", "dist/services/review-complaint-service/main"]
+CMD ["node", "dist/services/review-complaint-service/services/review-complaint-service/src/main"]

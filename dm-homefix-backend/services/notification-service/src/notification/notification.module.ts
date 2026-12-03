@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { NotificationService } from './notification.service';
 import { NotificationController, InternalNotificationController } from './notification.controller';
 import { MockNotificationAdapter } from './adapters/mock-notification.adapter';
+import { EventConsumerService } from './event-consumer.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
@@ -15,6 +16,11 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     }),
   ],
   controllers: [NotificationController, InternalNotificationController],
-  providers: [NotificationService, MockNotificationAdapter, JwtStrategy],
+  providers: [
+    NotificationService,
+    MockNotificationAdapter,
+    EventConsumerService,   // ← RabbitMQ consumer boots with the module
+    JwtStrategy,
+  ],
 })
 export class NotificationModule {}

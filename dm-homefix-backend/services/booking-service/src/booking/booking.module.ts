@@ -3,7 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { HttpModule } from '@nestjs/axios';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BookingService } from './booking.service';
-import { BookingController } from './booking.controller';
+import { BookingController, BookingInternalController } from './booking.controller';
 import { NotificationClient } from './notification.client';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
@@ -16,7 +16,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       inject: [ConfigService],
     }),
   ],
-  controllers: [BookingController],
+  controllers: [BookingController, BookingInternalController],
   providers: [BookingService, NotificationClient, JwtStrategy],
 })
 export class BookingModule {}

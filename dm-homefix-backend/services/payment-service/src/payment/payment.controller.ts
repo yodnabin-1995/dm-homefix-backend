@@ -1,15 +1,16 @@
-import { Controller, Get, Post, Body, Param, UseGuards, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, UseGuards, ParseUUIDPipe, Headers, UnauthorizedException } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PaymentService } from './payment.service';
 import { InitiatePaymentDto } from './dto/initiate-payment.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
+import { ConfigService } from '@nestjs/config';
 
 @ApiTags('payments')
 @Controller('payments')
 export class PaymentController {
-  constructor(private svc: PaymentService) {}
+  constructor(private svc: PaymentService, private config: ConfigService) {}
 
   @Post()
   @ApiBearerAuth()
@@ -42,5 +43,16 @@ export class PaymentController {
   @ApiOperation({ summary: 'Payment provider webhook (no auth — provider calls this)' })
   webhook(@Body() body: unknown) {
     return this.svc.handleWebhook(body);
+  }
+
+  @Post('internal/trigger/:bookingId')
+  @ApiOperation({ summary: 'Internal: auto-trigger payment on booking completion' })
+  triggerForBooking(
+    @Param('bookingId', ParseUUIDPipe) bookingId: string,
+    @Headers('x-internal-service') key: string,
+  ) {
+    const expected = this.config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
+    if (key !== expected) throw new UnauthorizedException('INVALID_INTERNAL_KEY');
+    return this.svc.initiateForCompletedBooking(bookingId);
   }
 }

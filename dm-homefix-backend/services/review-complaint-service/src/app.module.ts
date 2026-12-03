@@ -4,17 +4,23 @@ import * as Joi from 'joi';
 import { PrismaModule } from './prisma/prisma.module';
 import { ReviewModule } from './review/review.module';
 import { HealthModule } from './health/health.module';
+import { EventPublisherModule } from '@app/contracts/rabbitmq/event-publisher.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: Joi.object({
-        NODE_ENV: Joi.string().valid('development', 'production', 'test').default('development'),
-        PORT: Joi.number().default(3008),
-        DATABASE_URL: Joi.string().required(),
-        JWT_ACCESS_SECRET: Joi.string().required(),
+        NODE_ENV:                   Joi.string().valid('development', 'production', 'test').default('development'),
+        PORT:                       Joi.number().default(3008),
+        DATABASE_URL:               Joi.string().required(),
+        JWT_ACCESS_SECRET:          Joi.string().required(),
+        RABBITMQ_URL:               Joi.string().default('amqp://guest:guest@localhost:5672'),
+        JOB_MANAGEMENT_SERVICE_URL: Joi.string().default('http://localhost:3006'),
+        INTERNAL_SERVICE_KEY:       Joi.string().default('dm-homefix-internal'),
       }),
     }),
+    EventPublisherModule,
     PrismaModule,
     ReviewModule,
     HealthModule,

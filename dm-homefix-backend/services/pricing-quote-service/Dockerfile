@@ -27,10 +27,11 @@ RUN apk add --no-cache openssl
 COPY --from=builder /app/package*.json ./
 RUN npm ci --omit=dev
 
-COPY --from=builder /app/dist/services/pricing-quote-service ./dist/services/pricing-quote-service
+COPY --from=builder /app/dist/services/pricing-quote-service/services/pricing-quote-service/src ./dist/services/pricing-quote-service/services/pricing-quote-service/src
+COPY --from=builder /app/dist/services/pricing-quote-service/libs ./dist/services/pricing-quote-service/libs
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/services/pricing-quote-service/prisma ./prisma
 
 EXPOSE 3005
-CMD ["node", "dist/services/pricing-quote-service/main"]
+CMD ["node", "dist/services/pricing-quote-service/services/pricing-quote-service/src/main"]

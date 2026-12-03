@@ -186,7 +186,9 @@
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       TECHNICIAN_VERIFICATION_SERVICE_URL: http://technician-verification-service:3002
       NOTIFICATION_SERVICE_URL: http://notification-service:3009
-      INTERNAL_SERVICE_KEY: dm-homefix-internal
+      PAYMENT_SERVICE_URL: http://payment-service:3007
+      JOB_MANAGEMENT_SERVICE_URL: http://job-management-service:3006
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal}
     ports:
       - '3004:3004'
     depends_on:
@@ -206,10 +208,17 @@
       PORT: 3005
       DATABASE_URL: postgresql://${POSTGRES_USER:-dmhomefix}:${POSTGRES_PASSWORD:-dmhomefix_dev}@postgres:5432/pricing_quote_db
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-dmhomefix}:${RABBITMQ_PASS:-dmhomefix_dev}@rabbitmq:5672
+      NOTIFICATION_SERVICE_URL: http://notification-service:3009
+      BOOKING_SERVICE_URL: http://booking-service:3004
+      JOB_MANAGEMENT_SERVICE_URL: http://job-management-service:3006
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal}
     ports:
       - '3005:3005'
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   job-management-service:
@@ -223,10 +232,16 @@
       PORT: 3006
       DATABASE_URL: postgresql://${POSTGRES_USER:-dmhomefix}:${POSTGRES_PASSWORD:-dmhomefix_dev}@postgres:5432/job_management_db
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-dmhomefix}:${RABBITMQ_PASS:-dmhomefix_dev}@rabbitmq:5672
+      NOTIFICATION_SERVICE_URL: http://notification-service:3009
+      BOOKING_SERVICE_URL: http://booking-service:3004
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal}
     ports:
       - '3006:3006'
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   payment-service:
@@ -241,10 +256,16 @@
       DATABASE_URL: postgresql://${POSTGRES_USER:-dmhomefix}:${POSTGRES_PASSWORD:-dmhomefix_dev}@postgres:5432/payment_db
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-dmhomefix}:${RABBITMQ_PASS:-dmhomefix_dev}@rabbitmq:5672
+      NOTIFICATION_SERVICE_URL: http://notification-service:3009
+      BOOKING_SERVICE_URL: http://booking-service:3004
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal}
     ports:
       - '3007:3007'
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   review-complaint-service:
@@ -258,10 +279,15 @@
       PORT: 3008
       DATABASE_URL: postgresql://${POSTGRES_USER:-dmhomefix}:${POSTGRES_PASSWORD:-dmhomefix_dev}@postgres:5432/review_complaint_db
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-dmhomefix}:${RABBITMQ_PASS:-dmhomefix_dev}@rabbitmq:5672
+      JOB_MANAGEMENT_SERVICE_URL: http://job-management-service:3006
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal}
     ports:
       - '3008:3008'
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   notification-service:
@@ -276,11 +302,14 @@
       DATABASE_URL: postgresql://${POSTGRES_USER:-dmhomefix}:${POSTGRES_PASSWORD:-dmhomefix_dev}@postgres:5432/notification_db
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       NOTIFICATION_CHANNEL: ${NOTIFICATION_CHANNEL:-mock}
-      INTERNAL_SERVICE_KEY: dm-homefix-internal
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-dmhomefix}:${RABBITMQ_PASS:-dmhomefix_dev}@rabbitmq:5672
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal}
     ports:
       - '3009:3009'
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   api-gateway:
