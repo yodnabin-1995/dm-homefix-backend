@@ -6,6 +6,8 @@ import { QuoteService } from './quote.service';
 import { QuoteController } from './quote.controller';
 import { NotificationClient } from './notification.client';
 import { BookingClient } from './booking.client';
+import { AccountClient } from './account.client';
+import { JobClient } from './job.client';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
@@ -18,6 +20,6 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     }),
   ],
   controllers: [QuoteController],
-  providers: [QuoteService, NotificationClient, BookingClient, JwtStrategy],
+  providers: [QuoteService, NotificationClient, BookingClient, AccountClient, JobClient, JwtStrategy],
 })
 export class QuoteModule {}

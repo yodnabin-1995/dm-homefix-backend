@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateApplicationDto } from './dto/create-application.dto';
 import { ReviewDecisionDto } from './dto/review-decision.dto';
 import { EventPublisherService } from './events/event-publisher.service';
+import { NotificationClient } from './notification.client';
 import { v4 as uuidv4 } from 'uuid';
 import axios from 'axios';
 import { ConfigService } from '@nestjs/config';
@@ -26,6 +27,7 @@ export class VerificationService {
   constructor(
     private prisma: PrismaService,
     private events: EventPublisherService,
+    private notif: NotificationClient,
     private config: ConfigService,
   ) {}
 
@@ -61,6 +63,15 @@ export class VerificationService {
       data: { status: 'PENDING_REVIEW', submittedAt: new Date() },
     });
     await this.events.publishSubmitted(applicationId, technicianId);
+
+    // Notify technician that submission was received
+    await this.notif.send({
+      recipientId: technicianId,
+      type: 'SYSTEM',
+      subject: 'Verification Application Submitted',
+      body: 'Your verification application has been submitted and is now under admin review. You will be notified of the decision within 1–2 business days.',
+    });
+
     return updated;
   }
 
@@ -139,6 +150,41 @@ export class VerificationService {
     }
 
     await this.events.publishDecision(applicationId, app.technicianId, adminId, dto.decision, dto.reason);
+
+    // Notify technician of the decision
+    const notifMap: Record<string, { subject: string; body: string }> = {
+      APPROVED: {
+        subject: '🎉 Verification Approved — You\'re Now Verified!',
+        body: 'Congratulations! Your verification application has been approved. Your account is now active and customers can find and book your services. Start browsing open jobs!',
+      },
+      REJECTED: {
+        subject: 'Verification Application Not Approved',
+        body: `Your verification application was not approved.${dto.reason ? ` Reason: ${dto.reason}` : ''} You may submit a new application addressing the issues mentioned.`,
+      },
+      INFORMATION_REQUESTED: {
+        subject: 'Additional Information Required for Verification',
+        body: `The admin has reviewed your application and needs more information.${dto.reason ? ` Details: ${dto.reason}` : ''} Please log in and resubmit your application with the requested information.`,
+      },
+      SUSPENDED: {
+        subject: 'Verification Suspended',
+        body: `Your verification has been temporarily suspended.${dto.reason ? ` Reason: ${dto.reason}` : ''} Please contact support for assistance.`,
+      },
+      REVOKED: {
+        subject: 'Verification Revoked',
+        body: `Your verification has been revoked.${dto.reason ? ` Reason: ${dto.reason}` : ''} Please contact support for further information.`,
+      },
+    };
+
+    const notifContent = notifMap[dto.decision];
+    if (notifContent) {
+      await this.notif.send({
+        recipientId: app.technicianId,
+        type: 'SYSTEM',
+        subject: notifContent.subject,
+        body: notifContent.body,
+      });
+    }
+
     return updated;
   }
 
@@ -178,7 +224,21 @@ export class VerificationService {
       where: { technicianId },
       orderBy: { createdAt: 'desc' },
     });
-    return { eligible: app?.status === 'APPROVED', status: app?.status ?? null };
+    const eligible = app?.status === 'APPROVED';
+    const reasonMap: Record<string, string> = {
+      SUSPENDED:            'Your verification is currently suspended. Contact support.',
+      REJECTED:             'Your verification application was rejected. Please reapply.',
+      REVOKED:              'Your verification has been revoked. Contact support.',
+      PENDING_REVIEW:       'Your verification application is still under review.',
+      RESUBMITTED:          'Your resubmitted application is still under review.',
+      INFORMATION_REQUESTED:'Additional information was requested for your application.',
+      DRAFT:                'You have not submitted a verification application yet.',
+    };
+    return {
+      eligible,
+      status: app?.status ?? null,
+      reason: eligible ? null : (reasonMap[app?.status ?? ''] ?? 'Verification required before accepting bookings.'),
+    };
   }
 
   private async getOwned(id: string, technicianId: string) {

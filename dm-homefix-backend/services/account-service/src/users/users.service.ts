@@ -3,6 +3,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AccountStatus } from '@prisma/client';
+import { JobClient } from './job.client';
+import { ReviewClient } from './review.client';
 
 /** All fields that can be written via PATCH /profile */
 const UPDATABLE_FIELDS = [
@@ -57,6 +59,8 @@ export class UsersService {
   constructor(
     private prisma: PrismaService,
     private storage: StorageService,
+    private jobClient: JobClient,
+    private reviewClient: ReviewClient,
   ) {}
 
   async findById(id: string) {
@@ -100,6 +104,12 @@ export class UsersService {
     return { avatarUrl };
   }
 
+  async removeAvatar(id: string): Promise<{ avatarUrl: null }> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await this.prisma.account.update({ where: { id }, data: { avatarUrl: null } as any });
+    return { avatarUrl: null };
+  }
+
   async getProfile(id: string) {
     const user = await this.prisma.account.findUnique({ where: { id }, select: PROFILE_SELECT });
     if (!user) throw new NotFoundException('Account not found');
@@ -113,7 +123,44 @@ export class UsersService {
       select: PUBLIC_TECH_SELECT,
     });
     if (!tech) throw new NotFoundException('Technician not found');
-    return tech;
+    // Enrich with live counts from job-service and review-service in parallel
+    const [totalJobs, reviewStats] = await Promise.all([
+      this.jobClient.getCompletedJobCount(id),
+      this.reviewClient.getStats(id),
+    ]);
+    return { ...tech, totalJobs, avgRating: reviewStats.avgRating };
+  }
+
+  /** Public list of active technicians — safe to expose without auth */
+  async listTechnicians(search?: string, specialization?: string) {
+    const techs = await this.prisma.account.findMany({
+      where: {
+        role: 'TECHNICIAN',
+        status: 'ACTIVE',
+        ...(search ? {
+          OR: [
+            { firstName: { contains: search, mode: 'insensitive' } },
+            { lastName:  { contains: search, mode: 'insensitive' } },
+            { tagline:   { contains: search, mode: 'insensitive' } },
+          ],
+        } : {}),
+        ...(specialization ? {
+          specialization: { contains: specialization, mode: 'insensitive' },
+        } : {}),
+      },
+      select: PUBLIC_TECH_SELECT,
+      orderBy: { trustScore: 'desc' },
+    });
+    // Enrich all with live job counts and ratings in parallel
+    return Promise.all(
+      techs.map(async (t: any) => {
+        const [totalJobs, reviewStats] = await Promise.all([
+          this.jobClient.getCompletedJobCount(t.id),
+          this.reviewClient.getStats(t.id),
+        ]);
+        return { ...t, totalJobs, avgRating: reviewStats.avgRating };
+      }),
+    );
   }
 
   /** Admin: list all users, optionally filter by role */

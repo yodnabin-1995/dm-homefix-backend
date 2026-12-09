@@ -117,6 +117,10 @@ export class PaymentService {
     return p;
   }
 
+  async listAll() {
+    return this.prisma.payment.findMany({ orderBy: { createdAt: 'desc' } });
+  }
+
   async handleWebhook(payload: unknown) {
     const result = await this.adapter.processWebhook(payload);
     const payment = await this.prisma.payment.findFirst({

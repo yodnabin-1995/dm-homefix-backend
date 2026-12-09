@@ -51,4 +51,43 @@ export class BookingClient {
       return null;
     }
   }
+
+  /** Fetch payment details for a booking (returns the latest successful payment) */
+  async getPayment(
+    bookingId: string,
+  ): Promise<{ amountMinorUnits: number; currency: string; status: string } | null> {
+    try {
+      // Payment-service runs on port 3007
+      const paymentUrl = this.config.get('PAYMENT_SERVICE_URL', 'http://localhost:3007');
+      const res = await firstValueFrom(
+        this.http.get(`${paymentUrl}/api/v1/payments/internal/booking/${bookingId}`, {
+          headers: { 'x-internal-service': this.key },
+        }),
+      );
+      
+      // Returns array of payments, pick the latest successful one
+      const payments = res.data as Array<{
+        id: string;
+        bookingId: string;
+        amountMinorUnits: number;
+        currency: string;
+        status: string;
+        providerRef: string;
+        createdAt: string;
+      }>;
+      
+      const successful = payments.find(p => p.status === 'SUCCESSFUL');
+      if (successful) {
+        return {
+          amountMinorUnits: successful.amountMinorUnits,
+          currency: successful.currency,
+          status: successful.status,
+        };
+      }
+      
+      return null;
+    } catch {
+      return null;
+    }
+  }
 }

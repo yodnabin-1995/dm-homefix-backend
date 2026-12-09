@@ -7,7 +7,6 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateJobDto } from './dto/create-job.dto';
 import { UpdateJobStatusDto } from './dto/update-job-status.dto';
-import { NotificationClient } from './notification.client';
 import { BookingClient } from './booking.client';
 import { EventPublisher } from '@app/contracts/rabbitmq/event-publisher.service';
 import { JOB_EVENTS, JobStatusChangedEvent } from '@app/contracts/events/job.events';
@@ -33,7 +32,6 @@ const BOOKING_STATUS_MAP: Record<string, string> = {
 export class JobService {
   constructor(
     private prisma: PrismaService,
-    private notif: NotificationClient,
     private bookingClient: BookingClient,
     private events: EventPublisher,
   ) {}
@@ -47,6 +45,15 @@ export class JobService {
         status: 'ASSIGNED',
       },
     });
+  }
+
+  async getJobByBookingId(bookingId: string) {
+    const job = await this.prisma.job.findFirst({
+      where: { bookingId },
+      include: { statusHistory: { orderBy: { createdAt: 'asc' } } },
+    });
+    if (!job) throw new NotFoundException('JOB_NOT_FOUND');
+    return job;
   }
 
   async updateStatus(jobId: string, userId: string, role: string, dto: UpdateJobStatusDto) {
@@ -74,7 +81,11 @@ export class JobService {
       },
     });
 
-    // ── Publish RabbitMQ event ────────────────────────────────────────────
+    // ── Fetch booking details ─────────────────────────────────────────────
+    const booking = await this.bookingClient.getBooking(job.bookingId);
+    const serviceLabel = booking?.serviceCategoryId ?? 'your service';
+
+    // ── Publish RabbitMQ event (notification-service handles notifications) 
     this.events.publish({
       eventId: uuidv4(),
       eventType: JOB_EVENTS.STATUS_CHANGED,
@@ -84,63 +95,13 @@ export class JobService {
       bookingId: job.bookingId,
       technicianId: job.technicianId,
       newStatus: dto.status,
-    } satisfies JobStatusChangedEvent);
-
-    // ── Fetch booking details for notifications ───────────────────────────
-    const booking = await this.bookingClient.getBooking(job.bookingId);
-    const serviceLabel = booking?.serviceCategoryId ?? 'your service';
-    const customerId = booking?.customerId;
+      customerId: booking?.customerId ?? null,
+      serviceCategoryId: serviceLabel,
+    });
 
     // ── Sync booking status (keep both state machines aligned) ───────────
     const bookingStatus = BOOKING_STATUS_MAP[dto.status];
     if (bookingStatus) await this.bookingClient.syncStatus(job.bookingId, bookingStatus);
-
-    // ── Notifications ─────────────────────────────────────────────────────
-    if (dto.status === 'TECHNICIAN_EN_ROUTE') {
-      if (customerId)
-        await this.notif.send({
-          recipientId: customerId,
-          type: 'JOB',
-          subject: 'Technician On the Way',
-          body: `Your technician is on the way for the ${serviceLabel} service. Please be available.`,
-        });
-    } else if (dto.status === 'IN_PROGRESS') {
-      if (customerId)
-        await this.notif.send({
-          recipientId: customerId,
-          type: 'JOB',
-          subject: 'Service In Progress',
-          body: `Your ${serviceLabel} service has started.`,
-        });
-    } else if (dto.status === 'COMPLETED') {
-      if (customerId)
-        await this.notif.send({
-          recipientId: customerId,
-          type: 'JOB',
-          subject: 'Service Completed ✓',
-          body: `Your ${serviceLabel} service has been completed. Please rate your experience.`,
-        });
-      await this.notif.send({
-        recipientId: job.technicianId,
-        type: 'JOB',
-        subject: 'Job Completed',
-        body: `Your job for ${serviceLabel} is complete. Great work!`,
-      });
-    } else if (dto.status === 'CANCELLED') {
-      await this.notif.send({
-        recipientId: job.technicianId,
-        type: 'JOB',
-        subject: 'Job Cancelled',
-        body: `The ${serviceLabel} job has been cancelled.`,
-      });
-      if (customerId)
-        await this.notif.send({
-          recipientId: customerId,
-          type: 'JOB',
-          subject: 'Job Cancelled',
-          body: `Your ${serviceLabel} job has been cancelled. Please contact support if you need help.`,
-        });
-    }
 
     return updated;
   }
@@ -151,14 +112,51 @@ export class JobService {
       include: { statusHistory: { orderBy: { createdAt: 'asc' } } },
     });
     if (!job) throw new NotFoundException('JOB_NOT_FOUND');
-    return job;
+    
+    // Enrich with booking details
+    const booking = await this.bookingClient.getBooking(job.bookingId);
+    return {
+      ...job,
+      serviceCategoryId: booking?.serviceCategoryId ?? null,
+      location: booking?.location ?? null,
+    };
   }
 
   async getJobsByTechnician(technicianId: string) {
-    return this.prisma.job.findMany({ where: { technicianId }, orderBy: { createdAt: 'desc' } });
+    const jobs = await this.prisma.job.findMany({ 
+      where: { technicianId }, 
+      orderBy: { createdAt: 'desc' } 
+    });
+    
+    // Enrich each job with booking details + payment amount
+    return Promise.all(jobs.map(async (job: { id: string; bookingId: string; technicianId: string; status: string; completedAt: Date | null; createdAt: Date; updatedAt: Date }) => {
+      const booking = await this.bookingClient.getBooking(job.bookingId);
+      
+      // Fetch payment for completed jobs
+      let finalAmount = null;
+      if (job.status === 'COMPLETED') {
+        const payment = await this.bookingClient.getPayment(job.bookingId);
+        if (payment) {
+          finalAmount = payment.amountMinorUnits / 100; // Convert minor units to major (cents to ETB)
+        }
+      }
+      
+      return {
+        ...job,
+        serviceCategoryId: booking?.serviceCategoryId ?? null,
+        location: booking?.location ?? null,
+        finalAmount,
+      };
+    }));
   }
 
   async adminList() {
     return this.prisma.job.findMany({ orderBy: { createdAt: 'desc' } });
+  }
+
+  async getCompletedCountByTechnician(technicianId: string): Promise<number> {
+    return this.prisma.job.count({
+      where: { technicianId, status: 'COMPLETED' },
+    });
   }
 }

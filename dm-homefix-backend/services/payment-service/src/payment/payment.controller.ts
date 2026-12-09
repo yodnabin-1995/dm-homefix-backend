@@ -34,6 +34,15 @@ export class PaymentController {
     return this.svc.initiate(dto);
   }
 
+  @Get('admin')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: list all payments' })
+  adminList() {
+    return this.svc.listAll();
+  }
+
   @Get('booking/:bookingId')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -67,5 +76,16 @@ export class PaymentController {
     const expected = this.config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
     if (key !== expected) throw new UnauthorizedException('INVALID_INTERNAL_KEY');
     return this.svc.initiateForCompletedBooking(bookingId);
+  }
+
+  @Get('internal/booking/:bookingId')
+  @ApiOperation({ summary: 'Internal: get payment for a booking (no JWT required)' })
+  internalByBooking(
+    @Param('bookingId', ParseUUIDPipe) bookingId: string,
+    @Headers('x-internal-service') key: string,
+  ) {
+    const expected = this.config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
+    if (key !== expected) throw new UnauthorizedException('INVALID_INTERNAL_KEY');
+    return this.svc.getByBooking(bookingId);
   }
 }

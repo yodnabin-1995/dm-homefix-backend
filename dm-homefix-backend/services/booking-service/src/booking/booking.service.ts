@@ -9,7 +9,7 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
-import { NotificationClient } from './notification.client';
+import { UpdateBookingDto } from './dto/update-booking.dto';
 import { EventPublisher } from '@app/contracts/rabbitmq/event-publisher.service';
 import {
   BOOKING_EVENTS,
@@ -23,7 +23,7 @@ import { firstValueFrom } from 'rxjs';
 
 const CANCEL_ALLOWED = ['PENDING', 'CONFIRMED'];
 const VALID_TRANSITIONS: Record<string, string[]> = {
-  PENDING: ['CONFIRMED', 'ASSIGNED', 'CANCELLED'], // PENDING→ASSIGNED allowed for self-accept
+  PENDING: ['CONFIRMED', 'ASSIGNED', 'CANCELLED'],
   CONFIRMED: ['ASSIGNED', 'CANCELLED'],
   ASSIGNED: ['IN_PROGRESS', 'CANCELLED'],
   IN_PROGRESS: ['COMPLETED'],
@@ -35,6 +35,7 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
 export class BookingService {
   private readonly tvUrl: string;
   private readonly paymentUrl: string;
+  private readonly catalogUrl: string;
   private readonly internalKey: string;
   private readonly logger = new Logger(BookingService.name);
 
@@ -42,12 +43,36 @@ export class BookingService {
     private prisma: PrismaService,
     private http: HttpService,
     private config: ConfigService,
-    private notif: NotificationClient,
     private events: EventPublisher,
   ) {
     this.tvUrl = config.get('TECHNICIAN_VERIFICATION_SERVICE_URL', 'http://localhost:3002');
     this.paymentUrl = config.get('PAYMENT_SERVICE_URL', 'http://localhost:3007');
+    this.catalogUrl = config.get('SERVICE_CATALOG_SERVICE_URL', 'http://localhost:3003');
     this.internalKey = config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
+  }
+
+  // ── Helper: fetch service category name ───────────────────────────────────
+  private async fetchServiceCategoryName(categoryId: string): Promise<string> {
+    try {
+      const res = await firstValueFrom(
+        this.http.get(`${this.catalogUrl}/api/v1/service-categories/${categoryId}`),
+      );
+      return res.data?.name || categoryId;
+    } catch (err) {
+      this.logger.warn(`Failed to fetch service category: ${err}`);
+      return categoryId;
+    }
+  }
+
+  // ── Helper: enrich booking with service name ──────────────────────────────
+  private async enrichBooking(booking: any) {
+    const serviceCategoryName = await this.fetchServiceCategoryName(booking.serviceCategoryId);
+    return { ...booking, serviceCategoryName };
+  }
+
+  // ── Helper: enrich multiple bookings ──────────────────────────────────────
+  private async enrichBookings(bookings: any[]) {
+    return Promise.all(bookings.map(b => this.enrichBooking(b)));
   }
 
   // ── Create booking ────────────────────────────────────────────────────────
@@ -63,24 +88,18 @@ export class BookingService {
       data: {
         id: uuidv4(),
         customerId,
+        technicianId: dto.preferredTechnicianId ?? null,
         serviceCategoryId: dto.serviceCategoryId,
         problemDescription: dto.problemDescription,
         location: dto.location,
         preferredSchedule: new Date(dto.preferredSchedule),
+        imageUrls: dto.imageUrls ?? [],
         status: 'PENDING',
         idempotencyKey: dto.idempotencyKey,
       },
     });
 
-    // Notify customer — booking received
-    await this.notif.send({
-      recipientId: customerId,
-      type: 'BOOKING',
-      subject: 'Booking Received',
-      body: `Your booking for ${dto.serviceCategoryId} has been received and is pending confirmation. We will assign a technician shortly.`,
-    });
-
-    // Publish domain event
+    // Publish event (notification-service event-consumer handles notifications)
     this.events.publish({
       eventId: uuidv4(),
       eventType: BOOKING_EVENTS.CREATED,
@@ -93,6 +112,24 @@ export class BookingService {
     } satisfies BookingCreatedEvent);
 
     return booking;
+  }
+
+  // ── Customer: update a PENDING booking ───────────────────────────────────
+  async updateBooking(id: string, customerId: string, dto: UpdateBookingDto) {
+    const b = await this.prisma.booking.findUnique({ where: { id } });
+    if (!b) throw new NotFoundException('BOOKING_NOT_FOUND');
+    if (b.customerId !== customerId) throw new ForbiddenException();
+    if (b.status !== 'PENDING')
+      throw new BadRequestException('BOOKING_NOT_EDITABLE: only PENDING bookings can be updated');
+    return this.prisma.booking.update({
+      where: { id },
+      data: {
+        ...(dto.problemDescription && { problemDescription: dto.problemDescription }),
+        ...(dto.location && { location: dto.location }),
+        ...(dto.preferredSchedule && { preferredSchedule: new Date(dto.preferredSchedule) }),
+        ...(dto.imageUrls !== undefined && { imageUrls: dto.imageUrls }),
+      },
+    });
   }
 
   // ── List customer bookings ────────────────────────────────────────────────
@@ -108,7 +145,7 @@ export class BookingService {
     const b = await this.prisma.booking.findUnique({ where: { id } });
     if (!b) throw new NotFoundException('BOOKING_NOT_FOUND');
     if (role === 'CUSTOMER' && b.customerId !== userId) throw new ForbiddenException();
-    return b;
+    return this.enrichBooking(b);
   }
 
   // ── Cancel booking ────────────────────────────────────────────────────────
@@ -124,25 +161,7 @@ export class BookingService {
       data: { status: 'CANCELLED' },
     });
 
-    // Notify customer — booking cancelled
-    await this.notif.send({
-      recipientId: customerId,
-      type: 'BOOKING',
-      subject: 'Booking Cancelled',
-      body: `Your booking for ${b.serviceCategoryId} has been cancelled successfully.`,
-    });
-
-    // Notify technician if already assigned
-    if (b.technicianId) {
-      await this.notif.send({
-        recipientId: b.technicianId,
-        type: 'JOB',
-        subject: 'Booking Cancelled by Customer',
-        body: `The customer has cancelled their booking for ${b.serviceCategoryId}. No action needed.`,
-      });
-    }
-
-    // Publish domain event
+    // Publish event (notification-service handles notifications)
     this.events.publish({
       eventId: uuidv4(),
       eventType: BOOKING_EVENTS.CANCELLED,
@@ -181,23 +200,7 @@ export class BookingService {
       data: { status: 'ASSIGNED', technicianId },
     });
 
-    // Notify customer — technician assigned
-    await this.notif.send({
-      recipientId: b.customerId,
-      type: 'BOOKING',
-      subject: 'Technician Assigned',
-      body: `Great news! A verified technician has been assigned to your ${b.serviceCategoryId} booking. They will contact you soon.`,
-    });
-
-    // Notify technician — new job
-    await this.notif.send({
-      recipientId: technicianId,
-      type: 'JOB',
-      subject: 'New Job Assigned',
-      body: `You have been assigned a new job: ${b.serviceCategoryId} at ${b.location}. Please check your jobs page for details.`,
-    });
-
-    // Publish domain event
+    // Publish event (notification-service handles notifications)
     this.events.publish({
       eventId: uuidv4(),
       eventType: BOOKING_EVENTS.ASSIGNED,
@@ -226,43 +229,14 @@ export class BookingService {
       data: { status: newStatus },
     });
 
-    // Send relevant notification based on new status
-    if (newStatus === 'CONFIRMED') {
-      await this.notif.send({
-        recipientId: b.customerId,
-        type: 'BOOKING',
-        subject: 'Booking Confirmed',
-        body: `Your ${b.serviceCategoryId} booking has been confirmed. We are finding the best technician for you.`,
-      });
-    } else if (newStatus === 'IN_PROGRESS') {
-      await this.notif.send({
-        recipientId: b.customerId,
-        type: 'BOOKING',
-        subject: 'Service Started',
-        body: `Your ${b.serviceCategoryId} service has started. The technician is working on your request.`,
-      });
-    } else if (newStatus === 'COMPLETED') {
-      await this.notif.send({
-        recipientId: b.customerId,
-        type: 'BOOKING',
-        subject: 'Service Completed',
-        body: `Your ${b.serviceCategoryId} service has been completed. Please rate your experience to help other customers.`,
-      });
-      if (b.technicianId) {
-        await this.notif.send({
-          recipientId: b.technicianId,
-          type: 'JOB',
-          subject: 'Job Completed',
-          body: `Your job for ${b.serviceCategoryId} has been marked as completed. Great work!`,
-        });
-      }
-      // Auto-trigger payment for completed booking
+    // Auto-trigger payment for completed bookings
+    if (newStatus === 'COMPLETED') {
       this.triggerPayment(id).catch(() => {
         /* silent — payment-service logs its own errors */
       });
     }
 
-    // Publish domain event for every status change
+    // Publish event (notification-service handles notifications)
     this.events.publish({
       eventId: uuidv4(),
       eventType: BOOKING_EVENTS.STATUS_CHANGED,
@@ -288,15 +262,23 @@ export class BookingService {
   }
 
   // ── Technician: browse open bookings they can accept ─────────────────────
-  async findOpen(_technicianId: string) {
-    // Show PENDING bookings not yet assigned to anyone
-    return this.prisma.booking.findMany({
+  async findOpen(technicianId: string) {
+    // Show: (1) bookings explicitly preferred for this technician, (2) all unassigned open bookings
+    const bookings = await this.prisma.booking.findMany({
       where: {
         status: { in: ['PENDING', 'CONFIRMED'] },
-        technicianId: null,
+        OR: [
+          { technicianId: null },          // any unassigned booking
+          { technicianId: technicianId },  // bookings this customer preferred them for
+        ],
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [
+        // Preferred bookings for this technician come first
+        { technicianId: 'desc' },
+        { createdAt: 'asc' },
+      ],
     });
+    return this.enrichBookings(bookings);
   }
 
   // ── Technician: self-accept a booking (first-come, first-served) ──────────
@@ -307,22 +289,36 @@ export class BookingService {
     // Only PENDING or CONFIRMED bookings with no technician yet
     if (!['PENDING', 'CONFIRMED'].includes(b.status))
       throw new BadRequestException(`BOOKING_NOT_AVAILABLE: status is ${b.status}`);
-    if (b.technicianId) throw new BadRequestException('BOOKING_ALREADY_ASSIGNED');
+
+    // Allow if: (a) no technician assigned yet, or (b) this IS the preferred technician
+    if (b.technicianId && b.technicianId !== technicianId)
+      throw new BadRequestException('BOOKING_ALREADY_ASSIGNED');
 
     // Verify the technician is eligible
     try {
       const res = await firstValueFrom(
         this.http.get(`${this.tvUrl}/api/v1/verification/eligibility/${technicianId}`),
       );
-      if (!res.data?.eligible) throw new BadRequestException('TECHNICIAN_NOT_ELIGIBLE');
+      if (!res.data?.eligible) {
+        throw new BadRequestException(
+          res.data?.reason ?? 'TECHNICIAN_NOT_ELIGIBLE',
+        );
+      }
     } catch (e: unknown) {
       if (e instanceof BadRequestException) throw e;
       throw new BadRequestException('CANNOT_VERIFY_TECHNICIAN_ELIGIBILITY');
     }
 
-    // Atomic update — only succeeds if still unassigned (race condition protection)
+    // Atomic update — only succeeds if still available (race condition protection)
     const updated = await this.prisma.booking.updateMany({
-      where: { id: bookingId, technicianId: null, status: { in: ['PENDING', 'CONFIRMED'] } },
+      where: {
+        id: bookingId,
+        status: { in: ['PENDING', 'CONFIRMED'] },
+        OR: [
+          { technicianId: null },
+          { technicianId: technicianId }, // preferred technician accepting their own booking
+        ],
+      },
       data: { status: 'ASSIGNED', technicianId },
     });
 
@@ -334,21 +330,18 @@ export class BookingService {
     // Auto-create job in job-service
     this.createJobRecord(bookingId, technicianId).catch(() => {});
 
-    // Notify customer
-    await this.notif.send({
-      recipientId: b.customerId,
-      type: 'BOOKING',
-      subject: 'Technician On the Way',
-      body: `A verified technician has accepted your ${b.serviceCategoryId} booking and will be in touch shortly.`,
-    });
-
-    // Notify technician
-    await this.notif.send({
-      recipientId: technicianId,
-      type: 'JOB',
-      subject: 'You Accepted a Job',
-      body: `You have accepted the ${b.serviceCategoryId} job at ${b.location}. The customer has been notified.`,
-    });
+    // Publish event (notification-service handles notifications)
+    this.events.publish({
+      eventId: uuidv4(),
+      eventType: BOOKING_EVENTS.ASSIGNED,
+      eventVersion: '1.0',
+      occurredAt: new Date().toISOString(),
+      bookingId,
+      customerId: b.customerId,
+      technicianId,
+      serviceCategoryId: b.serviceCategoryId,
+      location: b.location,
+    } satisfies BookingAssignedEvent);
 
     return booking;
   }
@@ -371,7 +364,8 @@ export class BookingService {
 
   // ── Admin list all bookings ───────────────────────────────────────────────
   async adminList() {
-    return this.prisma.booking.findMany({ orderBy: { createdAt: 'desc' } });
+    const bookings = await this.prisma.booking.findMany({ orderBy: { createdAt: 'desc' } });
+    return this.enrichBookings(bookings);
   }
 
   // ── Internal: get booking fields for other services ──────────────────────
@@ -415,5 +409,72 @@ export class BookingService {
     } catch (err) {
       this.logger.warn(`Payment trigger failed for booking ${bookingId}: ${err}`);
     }
+  }
+
+  // ── #3 List with filter + pagination ─────────────────────────────────────
+  async findAllFiltered(customerId: string, opts: {
+    status?: string; page?: number; limit?: number; service?: string;
+  }) {
+    const page  = Math.max(1, opts.page  ?? 1);
+    const limit = Math.min(50, opts.limit ?? 20);
+    const skip  = (page - 1) * limit;
+
+    const where: any = { customerId };
+    if (opts.status)  where.status = opts.status;
+    if (opts.service) where.serviceCategoryId = { contains: opts.service, mode: 'insensitive' };
+
+    const [bookings, total] = await Promise.all([
+      this.prisma.booking.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      this.prisma.booking.count({ where }),
+    ]);
+    return { data: bookings, total, page, limit, totalPages: Math.ceil(total / limit) };
+  }
+
+  // ── #7 Booking stats for customer dashboard ───────────────────────────────
+  async getStats(customerId: string) {
+    const bookings = await this.prisma.booking.findMany({
+      where: { customerId },
+      select: { status: true },
+    });
+    const counts: Record<string, number> = {
+      total: bookings.length,
+      PENDING: 0, CONFIRMED: 0, ASSIGNED: 0,
+      IN_PROGRESS: 0, COMPLETED: 0, CANCELLED: 0,
+    };
+    for (const b of bookings) counts[b.status] = (counts[b.status] ?? 0) + 1;
+    return counts;
+  }
+
+  // ── #2 Reschedule request (customer proposes, technician responds) ─────────
+  async requestReschedule(bookingId: string, customerId: string, proposedTime: string) {
+    const b = await this.prisma.booking.findUnique({ where: { id: bookingId } });
+    if (!b) throw new NotFoundException('BOOKING_NOT_FOUND');
+    if (b.customerId !== customerId) throw new ForbiddenException();
+    if (!['ASSIGNED', 'IN_PROGRESS'].includes(b.status))
+      throw new BadRequestException('RESCHEDULE_NOT_ALLOWED: booking must be ASSIGNED or IN_PROGRESS');
+
+    return this.prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        rescheduleRequestedAt:  new Date(),
+        rescheduleProposedTime: new Date(proposedTime),
+        rescheduleStatus:       'PENDING_RESCHEDULE',
+      },
+    });
+  }
+
+  async respondReschedule(bookingId: string, technicianId: string, accept: boolean) {
+    const b = await this.prisma.booking.findUnique({ where: { id: bookingId } });
+    if (!b) throw new NotFoundException('BOOKING_NOT_FOUND');
+    if (b.technicianId !== technicianId) throw new ForbiddenException();
+    if (b.rescheduleStatus !== 'PENDING_RESCHEDULE')
+      throw new BadRequestException('NO_PENDING_RESCHEDULE');
+
+    const data: any = { rescheduleStatus: accept ? 'ACCEPTED' : 'DECLINED' };
+    // If accepted, update the preferredSchedule to the proposed time
+    if (accept && b.rescheduleProposedTime) {
+      data.preferredSchedule = b.rescheduleProposedTime;
+    }
+    return this.prisma.booking.update({ where: { id: bookingId }, data });
   }
 }

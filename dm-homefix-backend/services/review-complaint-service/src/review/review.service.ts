@@ -73,6 +73,13 @@ export class ReviewService {
     return this.prisma.review.findMany({ where: { jobId } });
   }
 
+  async getByCustomer(customerId: string) {
+    return this.prisma.review.findMany({
+      where: { customerId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   async getAll() {
     return this.prisma.review.findMany({ orderBy: { createdAt: 'desc' } });
   }

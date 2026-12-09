@@ -51,6 +51,13 @@ export class JobController {
     return this.svc.getJobsByTechnician(req.user.sub);
   }
 
+  @Get('booking/:bookingId')
+  @Roles('TECHNICIAN', 'CUSTOMER', 'ADMIN')
+  @ApiOperation({ summary: 'Get job by booking ID (customer needs this for review submission)' })
+  getByBooking(@Param('bookingId', ParseUUIDPipe) bookingId: string) {
+    return this.svc.getJobByBookingId(bookingId);
+  }
+
   @Get(':id')
   @Roles('TECHNICIAN', 'CUSTOMER', 'ADMIN')
   @ApiOperation({ summary: 'Get job by ID' })
@@ -89,6 +96,18 @@ export class JobInternalController {
   createInternal(@Body() dto: CreateJobDto, @Headers('x-internal-service') key: string) {
     this.assertInternal(key);
     return this.svc.createJob(dto);
+  }
+
+  // NOTE: specific routes must be declared BEFORE wildcard (:id) routes
+  @Get('internal/technician/:technicianId/stats')
+  @ApiOperation({ summary: 'Internal: get completed job count for a technician' })
+  async getTechnicianStats(
+    @Param('technicianId') technicianId: string,
+    @Headers('x-internal-service') key: string,
+  ) {
+    this.assertInternal(key);
+    const completedJobs = await this.svc.getCompletedCountByTechnician(technicianId);
+    return { completedJobs };
   }
 
   @Get('internal/:id')

@@ -7,25 +7,47 @@ import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
 
 @ApiTags('reviews')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('reviews')
 export class ReviewController {
   constructor(private svc: ReviewService) {}
+
+  // ── Authenticated endpoints ───────────────────────────────────────────────
+
   @Post()
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('CUSTOMER')
   @ApiOperation({ summary: 'Submit a review after completed job' })
   create(@Req() req: { user: { sub: string; role: string } }, @Body() dto: CreateReviewDto) {
     return this.svc.create(req.user.sub, dto);
   }
+
+  @Get('my')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('CUSTOMER')
+  @ApiOperation({ summary: 'Get all reviews submitted by the current customer' })
+  myReviews(@Req() req: { user: { sub: string; role: string } }) {
+    return this.svc.getByCustomer(req.user.sub);
+  }
+
+  // ── Public endpoints (no auth required) ──────────────────────────────────
+
   @Get('technician/:id')
-  @ApiOperation({ summary: 'Get reviews for a technician' })
+  @ApiOperation({ summary: 'Public: get reviews for a technician' })
   forTechnician(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.getForTechnician(id);
   }
+
   @Get('job/:id')
-  @ApiOperation({ summary: 'Get reviews for a job' })
+  @ApiOperation({ summary: 'Public: get reviews for a job' })
   forJob(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.getForJob(id);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Public: get all reviews' })
+  getAll() {
+    return this.svc.getAll();
   }
 }

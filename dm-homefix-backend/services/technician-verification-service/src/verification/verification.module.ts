@@ -5,8 +5,10 @@ import { MulterModule } from '@nestjs/platform-express';
 import { VerificationService } from './verification.service';
 import { VerificationController, EligibilityController } from './verification.controller';
 import { EventPublisherService } from './events/event-publisher.service';
+import { NotificationClient } from './notification.client';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { UploadController } from './upload/upload.controller';
+import { StreamController } from './upload/stream.controller';
 import { StorageModule } from '../storage/storage.module';
 
 @Module({
@@ -19,7 +21,7 @@ import { StorageModule } from '../storage/storage.module';
       inject: [ConfigService],
     }),
   ],
-  controllers: [VerificationController, EligibilityController, UploadController],
-  providers: [VerificationService, EventPublisherService, JwtStrategy],
+  controllers: [VerificationController, EligibilityController, UploadController, StreamController],
+  providers: [VerificationService, EventPublisherService, NotificationClient, JwtStrategy],
 })
 export class VerificationModule {}

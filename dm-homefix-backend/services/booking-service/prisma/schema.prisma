@@ -18,6 +18,15 @@ model Booking {
   preferredSchedule  DateTime
   status             String    @default("PENDING")
   idempotencyKey     String?   @unique
+
+  // Problem photos uploaded by customer
+  imageUrls          String[]  @default([])
+
+  // Reschedule request (after assignment)
+  rescheduleRequestedAt  DateTime?
+  rescheduleProposedTime DateTime?
+  rescheduleStatus       String?
+
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 

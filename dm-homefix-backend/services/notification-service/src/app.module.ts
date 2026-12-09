@@ -10,12 +10,12 @@ import { HealthModule } from './health/health.module';
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: Joi.object({
-        NODE_ENV:             Joi.string().valid('development', 'production', 'test').default('development'),
-        PORT:                 Joi.number().default(3009),
-        DATABASE_URL:         Joi.string().required(),
-        JWT_ACCESS_SECRET:    Joi.string().required(),
+        NODE_ENV: Joi.string().valid('development', 'production', 'test').default('development'),
+        PORT: Joi.number().default(3009),
+        DATABASE_URL: Joi.string().required(),
+        JWT_ACCESS_SECRET: Joi.string().required(),
         NOTIFICATION_CHANNEL: Joi.string().valid('mock', 'email', 'sms').default('mock'),
-        RABBITMQ_URL:         Joi.string().default('amqp://guest:guest@localhost:5672'),
+        RABBITMQ_URL: Joi.string().default('amqp://guest:guest@localhost:5672'),
         INTERNAL_SERVICE_KEY: Joi.string().default('dm-homefix-internal'),
       }),
     }),

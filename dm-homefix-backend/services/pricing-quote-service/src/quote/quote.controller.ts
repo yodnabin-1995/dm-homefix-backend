@@ -37,11 +37,32 @@ export class QuoteController {
     return this.svc.getQuotesForBooking(id);
   }
 
+  @Get('booking/:bookingId/my-quote')
+  @Roles('TECHNICIAN')
+  @ApiOperation({ summary: 'Technician: get my quote for a booking' })
+  myQuoteForBooking(
+    @Param('bookingId', ParseUUIDPipe) id: string,
+    @Req() req: { user: { sub: string; role: string } },
+  ) {
+    return this.svc.getTechnicianQuote(id, req.user.sub);
+  }
+
   @Get(':id')
   @Roles('CUSTOMER', 'ADMIN', 'TECHNICIAN')
   @ApiOperation({ summary: 'Get quote by ID' })
   getOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.getQuote(id);
+  }
+
+  @Patch(':id')
+  @Roles('TECHNICIAN')
+  @ApiOperation({ summary: 'Technician: update pending quote' })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: { user: { sub: string; role: string } },
+    @Body() dto: CreateQuoteDto,
+  ) {
+    return this.svc.updateQuote(id, req.user.sub, dto);
   }
 
   @Patch(':id/accept')

@@ -4,7 +4,6 @@ import { HttpModule } from '@nestjs/axios';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JobService } from './job.service';
 import { JobController, JobInternalController } from './job.controller';
-import { NotificationClient } from './notification.client';
 import { BookingClient } from './booking.client';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
@@ -18,6 +17,6 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     }),
   ],
   controllers: [JobController, JobInternalController],
-  providers: [JobService, NotificationClient, BookingClient, JwtStrategy],
+  providers: [JobService, BookingClient, JwtStrategy],
 })
 export class JobModule {}

@@ -2,7 +2,8 @@ import { IsUUID, IsString, IsIn, IsOptional, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class SendNotificationDto {
-  @ApiProperty() @IsUUID()
+  @ApiProperty()
+  @IsUUID()
   recipientId: string;
 
   @ApiProperty({ enum: ['in-app', 'email', 'sms'] })
@@ -21,9 +22,13 @@ export class SendNotificationDto {
   @IsIn(['BOOKING', 'PAYMENT', 'VERIFICATION', 'REVIEW', 'JOB', 'SYSTEM', 'GENERAL'])
   type?: string;
 
-  @ApiProperty() @IsString() @MaxLength(200)
+  @ApiProperty()
+  @IsString()
+  @MaxLength(200)
   subject: string;
 
-  @ApiProperty() @IsString() @MaxLength(2000)
+  @ApiProperty()
+  @IsString()
+  @MaxLength(2000)
   body: string;
 }

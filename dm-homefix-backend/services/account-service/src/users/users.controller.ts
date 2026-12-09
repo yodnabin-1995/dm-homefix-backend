@@ -50,6 +50,12 @@ export class UsersController {
     }
     return this.usersService.uploadAvatar(req.user.sub, file);
   }
+
+  @Delete('avatar')
+  @ApiOperation({ summary: 'Remove profile avatar (resets to initials)' })
+  removeAvatar(@Req() req: { user: { sub: string } }) {
+    return this.usersService.removeAvatar(req.user.sub);
+  }
 }
 
 // ── Public technician profiles (no auth required) ──────────────────────────
@@ -57,6 +63,18 @@ export class UsersController {
 @Controller('technicians')
 export class TechnicianProfileController {
   constructor(private usersService: UsersService) {}
+
+  // NOTE: specific routes must be before :id wildcard
+  @Get()
+  @ApiOperation({ summary: 'Public: list active technicians' })
+  @ApiQuery({ name: 'search',         required: false })
+  @ApiQuery({ name: 'specialization', required: false })
+  listTechnicians(
+    @Query('search')         search?: string,
+    @Query('specialization') specialization?: string,
+  ) {
+    return this.usersService.listTechnicians(search, specialization);
+  }
 
   @Get(':id/profile')
   @ApiOperation({ summary: 'Get public technician profile' })

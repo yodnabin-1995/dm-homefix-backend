@@ -1,4 +1,16 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Req, Headers, UnauthorizedException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  UseGuards,
+  Req,
+  Headers,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { NotificationService } from './notification.service';
 import { SendNotificationDto } from './dto/send-notification.dto';
@@ -63,10 +75,7 @@ export class NotificationController {
   /** Mark a single notification as read */
   @Patch(':id/read')
   @ApiOperation({ summary: 'Mark a notification as read' })
-  markRead(
-    @Param('id') id: string,
-    @Req() req: { user: { sub: string } },
-  ) {
+  markRead(@Param('id') id: string, @Req() req: { user: { sub: string } }) {
     return this.svc.markRead(id, req.user.sub);
   }
 
@@ -80,10 +89,7 @@ export class NotificationController {
   /** Delete a single notification */
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a notification' })
-  deleteOne(
-    @Param('id') id: string,
-    @Req() req: { user: { sub: string } },
-  ) {
+  deleteOne(@Param('id') id: string, @Req() req: { user: { sub: string } }) {
     return this.svc.deleteOne(id, req.user.sub);
   }
 

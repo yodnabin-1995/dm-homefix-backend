@@ -19,19 +19,20 @@ export class BookingClient {
     this.key = config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
   }
 
-  /** Assign technician on the booking (CONFIRMED → ASSIGNED) via booking-service internal endpoint */
+  /** Sync booking status to ASSIGNED via internal endpoint */
   async assignTechnician(bookingId: string, technicianId: string): Promise<void> {
     try {
+      // Use internal-status endpoint (no JWT required, just internal service key)
       await firstValueFrom(
         this.http.patch(
-          `${this.bookingUrl}/api/v1/bookings/${bookingId}/assign/${technicianId}`,
-          {},
-          { headers: { Authorization: 'Bearer internal' } }, // booking-service assign endpoint requires ADMIN role JWT — handled via internal key below
+          `${this.bookingUrl}/api/v1/bookings/${bookingId}/internal-status`,
+          { status: 'ASSIGNED' },
+          { headers: { 'x-internal-service': this.key } },
         ),
       );
     } catch (err) {
       this.logger.warn(
-        `Failed to assign technician ${technicianId} to booking ${bookingId}: ${err}`,
+        `Failed to assign booking ${bookingId} to ASSIGNED: ${err}`,
       );
     }
   }

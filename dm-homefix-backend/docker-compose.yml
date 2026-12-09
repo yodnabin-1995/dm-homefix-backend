@@ -49,6 +49,7 @@
     environment:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-dmhomefix}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-dmhomefix_dev}
+      MINIO_SERVER_URL: "http://localhost:9000"
     ports:
       - '9000:9000'   # S3 API
       - '9001:9001'   # MinIO Console UI  →  http://localhost:9001
@@ -112,6 +113,9 @@
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-dmhomefix}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-dmhomefix_dev}
       MINIO_REGION: ${MINIO_REGION:-us-east-1}
+      JOB_MANAGEMENT_SERVICE_URL: http://job-management-service:3006
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal-2026}
+      REVIEW_SERVICE_URL: http://review-complaint-service:3008
     dns:
       - 8.8.8.8
       - 8.8.4.4
@@ -145,6 +149,11 @@
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-dmhomefix_dev}
       MINIO_REGION: ${MINIO_REGION:-us-east-1}
       MINIO_PUBLIC_HOST: localhost
+      NOTIFICATION_SERVICE_URL: http://notification-service:3009
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal-2026}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "localhost:host-gateway"
     ports:
       - '3002:3002'
     depends_on:
@@ -189,6 +198,13 @@
       PAYMENT_SERVICE_URL: http://payment-service:3007
       JOB_MANAGEMENT_SERVICE_URL: http://job-management-service:3006
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal}
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_USE_SSL: 'false'
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-dmhomefix}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-dmhomefix_dev}
+      MINIO_REGION: ${MINIO_REGION:-us-east-1}
+      MINIO_PUBLIC_HOST: localhost
     ports:
       - '3004:3004'
     depends_on:
@@ -212,6 +228,7 @@
       NOTIFICATION_SERVICE_URL: http://notification-service:3009
       BOOKING_SERVICE_URL: http://booking-service:3004
       JOB_MANAGEMENT_SERVICE_URL: http://job-management-service:3006
+      ACCOUNT_SERVICE_URL: http://account-service:3001
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal}
     ports:
       - '3005:3005'
@@ -235,6 +252,7 @@
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-dmhomefix}:${RABBITMQ_PASS:-dmhomefix_dev}@rabbitmq:5672
       NOTIFICATION_SERVICE_URL: http://notification-service:3009
       BOOKING_SERVICE_URL: http://booking-service:3004
+      PAYMENT_SERVICE_URL: http://payment-service:3007
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal}
     ports:
       - '3006:3006'

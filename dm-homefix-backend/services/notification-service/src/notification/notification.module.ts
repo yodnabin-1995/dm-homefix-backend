@@ -19,7 +19,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
   providers: [
     NotificationService,
     MockNotificationAdapter,
-    EventConsumerService,   // ← RabbitMQ consumer boots with the module
+    EventConsumerService, // ← RabbitMQ consumer boots with the module
     JwtStrategy,
   ],
 })
