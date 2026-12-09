@@ -21,7 +21,9 @@ model VerificationApplication {
   phoneNumber       String?
 
   // Document storage keys (MinIO object keys)
-  nationalIdUrl     String?
+  nationalIdUrl     String?   // Combined front+back (legacy)
+  nationalIdFrontUrl String?  // Front side of national ID
+  nationalIdBackUrl  String?  // Back side of national ID
   certificateUrl    String?
   profilePhotoUrl   String?
   documentRefs      String[]

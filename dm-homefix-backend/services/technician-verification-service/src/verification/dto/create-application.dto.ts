@@ -22,9 +22,17 @@ export class CreateApplicationDto {
   @IsOptional() @IsString()
   phoneNumber?: string;
 
-  @ApiPropertyOptional({ description: 'MinIO key of uploaded national ID document' })
+  @ApiPropertyOptional({ description: 'MinIO key of uploaded national ID document (combined front+back or just front)' })
   @IsOptional() @IsString()
   nationalIdUrl?: string;
+
+  @ApiPropertyOptional({ description: 'MinIO key of national ID front side' })
+  @IsOptional() @IsString()
+  nationalIdFrontUrl?: string;
+
+  @ApiPropertyOptional({ description: 'MinIO key of national ID back side' })
+  @IsOptional() @IsString()
+  nationalIdBackUrl?: string;
 
   @ApiPropertyOptional({ description: 'MinIO key of uploaded trade/vocational certificate' })
   @IsOptional() @IsString()
