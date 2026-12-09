@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
+import { AdminNotifier } from './admin-notifier';
 import { EventPublisher } from '@app/contracts/rabbitmq/event-publisher.service';
 import {
   BOOKING_EVENTS,
@@ -44,6 +45,7 @@ export class BookingService {
     private http: HttpService,
     private config: ConfigService,
     private events: EventPublisher,
+    private adminNotif: AdminNotifier,
   ) {
     this.tvUrl = config.get('TECHNICIAN_VERIFICATION_SERVICE_URL', 'http://localhost:3002');
     this.paymentUrl = config.get('PAYMENT_SERVICE_URL', 'http://localhost:3007');
@@ -110,6 +112,13 @@ export class BookingService {
       serviceCategoryId: dto.serviceCategoryId,
       location: dto.location,
     } satisfies BookingCreatedEvent);
+
+    // Notify all admins of the new booking
+    this.adminNotif.notify({
+      type: 'BOOKING',
+      subject: '📋 New Booking Created',
+      body: `A customer has created a new ${dto.serviceCategoryId} booking in ${dto.location}. Log in to the admin portal to manage it.`,
+    }).catch(() => {}); // fire-and-forget
 
     return booking;
   }

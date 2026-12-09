@@ -9,6 +9,7 @@ import { CreateApplicationDto } from './dto/create-application.dto';
 import { ReviewDecisionDto } from './dto/review-decision.dto';
 import { EventPublisherService } from './events/event-publisher.service';
 import { NotificationClient } from './notification.client';
+import { AdminNotifier } from './admin-notifier';
 import { v4 as uuidv4 } from 'uuid';
 import axios from 'axios';
 import { ConfigService } from '@nestjs/config';
@@ -28,6 +29,7 @@ export class VerificationService {
     private prisma: PrismaService,
     private events: EventPublisherService,
     private notif: NotificationClient,
+    private adminNotif: AdminNotifier,
     private config: ConfigService,
   ) {}
 
@@ -74,6 +76,13 @@ export class VerificationService {
       body: 'Your verification application has been submitted and is now under admin review. You will be notified of the decision within 1–2 business days.',
     });
 
+    // Notify all admins that a new verification needs review
+    await this.adminNotif.notify({
+      type: 'VERIFICATION',
+      subject: '🔔 New Verification Application',
+      body: `A technician has submitted a new verification application and is awaiting your review. Log in to the admin portal to review it.`,
+    });
+
     return updated;
   }
 
@@ -97,6 +106,12 @@ export class VerificationService {
         documentRefs: dto.documentRefs ?? [],
         updatedAt: new Date(),
       },
+    });
+    // Notify admins of resubmission
+    await this.adminNotif.notify({
+      type: 'VERIFICATION',
+      subject: '🔄 Verification Resubmitted',
+      body: 'A technician has resubmitted their verification application with updated information. Please review it in the admin portal.',
     });
   }
 

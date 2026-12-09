@@ -5,6 +5,7 @@ import { MulterModule } from '@nestjs/platform-express';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BookingService } from './booking.service';
 import { BookingStorageService } from './booking-storage.service';
+import { AdminNotifier } from './admin-notifier';
 import { BookingController, BookingInternalController } from './booking.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
@@ -19,6 +20,6 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     }),
   ],
   controllers: [BookingController, BookingInternalController],
-  providers: [BookingService, BookingStorageService, JwtStrategy],
+  providers: [BookingService, BookingStorageService, AdminNotifier, JwtStrategy],
 })
 export class BookingModule {}

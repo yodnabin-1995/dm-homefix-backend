@@ -7,6 +7,7 @@ import { ReviewController } from './review.controller';
 import { ComplaintService } from './complaint.service';
 import { ComplaintController } from './complaint.controller';
 import { JobClient } from './job.client';
+import { AdminNotifier } from './admin-notifier';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
@@ -19,6 +20,6 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     }),
   ],
   controllers: [ReviewController, ComplaintController],
-  providers: [ReviewService, ComplaintService, JobClient, JwtStrategy],
+  providers: [ReviewService, ComplaintService, JobClient, AdminNotifier, JwtStrategy],
 })
 export class ReviewModule {}
