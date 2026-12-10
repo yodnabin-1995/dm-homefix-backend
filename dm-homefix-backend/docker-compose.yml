@@ -197,7 +197,8 @@
       NOTIFICATION_SERVICE_URL: http://notification-service:3009
       PAYMENT_SERVICE_URL: http://payment-service:3007
       JOB_MANAGEMENT_SERVICE_URL: http://job-management-service:3006
-      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal}
+      ACCOUNT_SERVICE_URL: http://account-service:3001
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal-2026}
       MINIO_ENDPOINT: minio
       MINIO_PORT: 9000
       MINIO_USE_SSL: 'false'
@@ -299,7 +300,9 @@
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-dmhomefix}:${RABBITMQ_PASS:-dmhomefix_dev}@rabbitmq:5672
       JOB_MANAGEMENT_SERVICE_URL: http://job-management-service:3006
-      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal}
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal-2026}
+      ACCOUNT_SERVICE_URL: http://account-service:3001
+      NOTIFICATION_SERVICE_URL: http://notification-service:3009
     ports:
       - '3008:3008'
     depends_on:
