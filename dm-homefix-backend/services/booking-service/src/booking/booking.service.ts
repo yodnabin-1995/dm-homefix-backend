@@ -68,7 +68,9 @@ export class BookingService {
 
   // ── Helper: enrich booking with service name ──────────────────────────────
   private async enrichBooking(booking: Record<string, unknown>) {
-    const serviceCategoryName = await this.fetchServiceCategoryName(booking.serviceCategoryId);
+    const serviceCategoryName = await this.fetchServiceCategoryName(
+      booking.serviceCategoryId as string,
+    );
     return { ...booking, serviceCategoryName };
   }
 
@@ -447,7 +449,8 @@ export class BookingService {
       serviceCategoryId?: { contains: string; mode: string };
     } = { customerId };
     if (opts.status) where.status = opts.status;
-    if (opts.service) where.serviceCategoryId = { contains: opts.service, mode: 'insensitive' };
+    if (opts.service)
+      where.serviceCategoryId = { contains: opts.service, mode: 'insensitive' as const };
 
     const [bookings, total] = await Promise.all([
       this.prisma.booking.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take: limit }),

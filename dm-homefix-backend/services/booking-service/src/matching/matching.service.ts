@@ -7,6 +7,7 @@ import * as jwt from 'jsonwebtoken';
 
 export interface Technician {
   id: string;
+  status?: string;
   firstName: string;
   lastName: string;
   avatarUrl?: string;
@@ -220,7 +221,7 @@ export class MatchingService {
         }),
       );
       // Only return ACTIVE technicians
-      return (data as { status: string; id: string }[]).filter((t) => t.status === 'ACTIVE');
+      return (data as Technician[]).filter((t) => t.status === 'ACTIVE');
     } catch (err) {
       this.logger.warn(`Failed to fetch technicians: ${err}`);
       return [];
