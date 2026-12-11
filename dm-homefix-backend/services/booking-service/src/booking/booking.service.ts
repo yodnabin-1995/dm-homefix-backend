@@ -8,6 +8,7 @@ import {
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
+import { Prisma } from '../prisma/generated';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 import { AdminNotifier } from './admin-notifier';
@@ -443,14 +444,9 @@ export class BookingService {
     const limit = Math.min(50, opts.limit ?? 20);
     const skip = (page - 1) * limit;
 
-    const where: {
-      customerId: string;
-      status?: string;
-      serviceCategoryId?: { contains: string; mode: string };
-    } = { customerId };
+    const where: Prisma.BookingWhereInput = { customerId };
     if (opts.status) where.status = opts.status;
-    if (opts.service)
-      where.serviceCategoryId = { contains: opts.service, mode: 'insensitive' as const };
+    if (opts.service) where.serviceCategoryId = { contains: opts.service, mode: 'insensitive' };
 
     const [bookings, total] = await Promise.all([
       this.prisma.booking.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take: limit }),
