@@ -271,23 +271,30 @@ export class BookingService {
   }
 
   // ── Technician: browse open bookings they can accept ─────────────────────
-  async findOpen(technicianId: string) {
-    // Show: (1) bookings explicitly preferred for this technician, (2) all unassigned open bookings
-    const bookings = await this.prisma.booking.findMany({
+  async findOpen(technicianId: string, specialization?: string, secondarySkills?: string[]) {
+    const allBookings = await this.prisma.booking.findMany({
       where: {
         status: { in: ['PENDING', 'CONFIRMED'] },
         OR: [
-          { technicianId: null },          // any unassigned booking
-          { technicianId: technicianId },  // bookings this customer preferred them for
+          { technicianId: null },
+          { technicianId: technicianId },
         ],
       },
       orderBy: [
-        // Preferred bookings for this technician come first
         { technicianId: 'desc' },
         { createdAt: 'asc' },
       ],
     });
-    return this.enrichBookings(bookings);
+
+    // If technician has a specialization, sort matching bookings first
+    if (specialization) {
+      const skills = [specialization, ...(secondarySkills ?? [])].map(s => s.toLowerCase());
+      const matched   = allBookings.filter(b => skills.some(s => b.serviceCategoryId.toLowerCase().includes(s) || s.includes(b.serviceCategoryId.toLowerCase())));
+      const unmatched = allBookings.filter(b => !matched.find(m => m.id === b.id));
+      return this.enrichBookings([...matched, ...unmatched]);
+    }
+
+    return this.enrichBookings(allBookings);
   }
 
   // ── Technician: self-accept a booking (first-come, first-served) ──────────

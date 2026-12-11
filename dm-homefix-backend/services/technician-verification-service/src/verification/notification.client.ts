@@ -7,6 +7,8 @@ interface SendNotifDto {
   type: 'JOB' | 'BOOKING' | 'SYSTEM';
   subject: string;
   body: string;
+  channel?: string;
+  language?: string;
 }
 
 @Injectable()
@@ -22,7 +24,14 @@ export class NotificationClient {
 
   async send(dto: SendNotifDto): Promise<void> {
     try {
-      await axios.post(`${this.url}/api/v1/notifications/internal`, dto, {
+      await axios.post(`${this.url}/api/v1/notifications/internal`, {
+        recipientId: dto.recipientId,
+        channel: dto.channel ?? 'in-app',
+        language: dto.language ?? 'en',
+        type: dto.type,
+        subject: dto.subject,
+        body: dto.body,
+      }, {
         headers: { 'x-internal-service': this.key },
       });
     } catch (err) {

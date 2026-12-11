@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import * as Joi from 'joi';
 import { PrismaModule } from './prisma/prisma.module';
 import { BookingModule } from './booking/booking.module';
+import { MatchingModule } from './matching/matching.module';
 import { HealthModule } from './health/health.module';
 import { EventPublisherModule } from '@app/contracts/rabbitmq/event-publisher.module';
 
@@ -21,11 +22,13 @@ import { EventPublisherModule } from '@app/contracts/rabbitmq/event-publisher.mo
         PAYMENT_SERVICE_URL: Joi.string().default('http://localhost:3007'),
         JOB_MANAGEMENT_SERVICE_URL: Joi.string().default('http://localhost:3006'),
         INTERNAL_SERVICE_KEY: Joi.string().default('dm-homefix-internal'),
+        ACCOUNT_SERVICE_URL: Joi.string().default('http://account-service:3001'),
       }),
     }),
     EventPublisherModule,
     PrismaModule,
     BookingModule,
+    MatchingModule,
     HealthModule,
   ],
 })
