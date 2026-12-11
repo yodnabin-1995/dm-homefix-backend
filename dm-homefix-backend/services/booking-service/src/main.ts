@@ -36,6 +36,7 @@ async function bootstrap() {
     .setVersion('1.0')
     .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT', in: 'header' }, 'JWT')
     .addTag('bookings', 'Create, view, cancel and manage bookings')
+    .addTag('matching', 'Find and rank technicians by service category, availability, rating and experience')
     .addTag('health', 'Service health check')
     .addServer('http://localhost:3004', 'Local development')
     .build();

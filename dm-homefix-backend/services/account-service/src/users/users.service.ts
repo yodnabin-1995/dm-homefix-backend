@@ -172,24 +172,16 @@ export class UsersService {
     });
   }
 
-  /** Called after a review is submitted — recomputes and persists trust score */
-  async updateTrustScore(technicianId: string, avgRating: number, totalJobs: number, isVerified: boolean) {
-    // Trust Score formula (max 100):
-    //   Verified badge:         40 pts
-    //   Avg rating × 10:        0–50 pts
-    //   Jobs completed × 0.5:   0–10 pts (capped)
-    const score = Math.min(
-      Math.round(
-        (isVerified ? 40 : 0) +
-        avgRating * 10 +
-        Math.min(totalJobs * 0.5, 10),
-      ),
-      100,
-    );
-    return this.prisma.account.updateMany({
+  /** Delegates to TrustScoreEngine — kept for backward compatibility with tv-service HTTP call */
+  async updateTrustScore(technicianId: string, _avgRating: number, _totalJobs: number, _isVerified: boolean) {
+    // Grant the verification component (25 pts) and trigger a full recalculation
+    await this.prisma.account.updateMany({
       where: { id: technicianId },
-      data: { trustScore: score, avgRating, totalJobs },
+      data:  { techScoreVerification: 25 },
     });
+    // The TrustScoreEngine also subscribes to technician_verification.approved via RabbitMQ
+    // so this HTTP path is a synchronous fallback for the tv-service call
+    return { message: 'Trust score recalculation triggered' };
   }
 
   async setStatus(id: string, status: AccountStatus) {

@@ -21,17 +21,22 @@ model Review {
 }
 
 model Complaint {
-  id          String    @id @default(uuid())
-  bookingId   String
-  customerId  String
-  subject     String
-  description String
-  status      String    @default("OPEN")
-  resolution  String?
-  resolvedBy  String?
-  resolvedAt  DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id           String    @id @default(uuid())
+  bookingId    String
+  customerId   String
+  technicianId String?   // resolved from booking at resolution time
+  subject      String
+  description  String
+  status       String    @default("OPEN")
+  // outcome is set when status moves to RESOLVED:
+  //   UPHELD    = complaint was valid → penalise technician/customer score
+  //   DISMISSED = unsubstantiated    → no score impact
+  outcome      String?
+  resolution   String?
+  resolvedBy   String?
+  resolvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@map("complaints")
 }

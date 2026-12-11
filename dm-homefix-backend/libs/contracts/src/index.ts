@@ -6,6 +6,8 @@ export * from './events/quote.events';
 export * from './events/job.events';
 export * from './events/payment.events';
 export * from './events/review.events';
+export * from './events/complaint.events';
+export * from './events/trust-score.events';
 export * from './enums/account.enums';
 export * from './enums/technician.enums';
 export * from './enums/booking.enums';

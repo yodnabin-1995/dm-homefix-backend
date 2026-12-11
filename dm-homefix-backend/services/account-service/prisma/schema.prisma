@@ -61,9 +61,26 @@ model Account {
   telegramHandle    String?
 
   // ── Auto-computed stats ───────────────────────────────────────
-  trustScore        Int           @default(0)
-  avgRating         Float         @default(0)
-  totalJobs         Int           @default(0)
+  trustScore            Int     @default(0)   // Technician trust score 0-100
+  customerTrustScore    Int     @default(50)  // Customer trust score 0-100 (internal only)
+  avgRating             Float   @default(0)
+  totalJobs             Int     @default(0)
+
+  // ── Technician score sub-components (persisted for transparency) ──
+  techScoreVerification Int     @default(0)   // 0 or 25
+  techScoreRating       Int     @default(0)   // 0–20
+  techScoreCompletion   Int     @default(0)   // 0–20
+  techScoreReliability  Int     @default(0)   // 0–15 (starts full, penalised by cancellations)
+  techScoreComplaints   Int     @default(0)   // 0–15 (starts full, penalised by upheld complaints)
+  techScoreComms        Int     @default(5)   // 0–5  (static default until response-time tracking)
+
+  // ── Customer score sub-components (internal) ──────────────────
+  custScoreCompletion   Int     @default(0)   // 0–25
+  custScorePayment      Int     @default(25)  // 0–25 (starts full)
+  custScoreCancellation Int     @default(15)  // 0–15 (starts full, penalised by cancellations)
+  custScoreComplaints   Int     @default(15)  // 0–15 (starts full, penalised by upheld complaints)
+  custScoreComms        Int     @default(10)  // 0–10 (static default)
+  custScoreIntegrity    Int     @default(0)   // 0–10 (email+phone verified)
 
   // ── Verification flags ────────────────────────────────────────
   isEmailVerified   Boolean       @default(false)
@@ -72,9 +89,10 @@ model Account {
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
-  refreshTokens RefreshToken[]
-  otpRecords    OtpRecord[]
-  auditLogs     AuditLog[]
+  refreshTokens     RefreshToken[]
+  otpRecords        OtpRecord[]
+  auditLogs         AuditLog[]
+  trustScoreHistory TrustScoreHistory[]
 
   @@map("accounts")
 }
@@ -116,4 +134,23 @@ model AuditLog {
   account Account? @relation(fields: [accountId], references: [id])
 
   @@map("audit_logs")
+}
+
+// ── Trust Score History ────────────────────────────────────────────────────────
+// Records every trust score change with the trigger and breakdown,
+// enabling time-decay calculations and audit trails.
+model TrustScoreHistory {
+  id          String   @id @default(uuid())
+  accountId   String
+  scoreType   String   // 'TECHNICIAN' | 'CUSTOMER'
+  newScore    Int
+  prevScore   Int
+  trigger     String   // 'review_submitted' | 'job_completed' | 'complaint_resolved' | etc.
+  breakdown   Json?    // snapshot of sub-component scores at this moment
+  createdAt   DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, scoreType])
+  @@map("trust_score_history")
 }
