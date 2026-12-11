@@ -3,6 +3,7 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { firstValueFrom } from 'rxjs';
+import * as jwt from 'jsonwebtoken';
 
 export interface Technician {
   id: string;
@@ -24,8 +25,8 @@ export interface Technician {
 
 export interface MatchResult {
   technician: Technician;
-  matchScore: number;         // 0-100
-  matchReasons: string[];     // human-readable reasons
+  matchScore: number; // 0-100
+  matchReasons: string[]; // human-readable reasons
   categoryMatch: boolean;
   availabilityMatch: boolean;
   hasActiveQuote: boolean;
@@ -52,8 +53,8 @@ export class MatchingService {
     private config: ConfigService,
   ) {
     this.accountUrl = config.get('ACCOUNT_SERVICE_URL', 'http://localhost:3001');
-    this.key        = config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
-    this.jwtSecret  = config.get('JWT_ACCESS_SECRET', '');
+    this.key = config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
+    this.jwtSecret = config.get('JWT_ACCESS_SECRET', '');
   }
 
   /**
@@ -72,7 +73,7 @@ export class MatchingService {
     page: number;
     limit: number;
   }> {
-    const page  = Math.max(1, query.page  ?? 1);
+    const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(50, query.limit ?? 20);
 
     // 1. Fetch all active technicians from account-service
@@ -87,17 +88,19 @@ export class MatchingService {
         if (quotes) {
           // We'll mark via the quote service response
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
 
     // 3. Score each technician
     const results: MatchResult[] = technicians
-      .map(tech => this.scoreTechnician(tech, query, quoteMap))
-      .filter(r => r.matchScore > 0) // exclude technicians with 0 score (no category match)
+      .map((tech) => this.scoreTechnician(tech, query, quoteMap))
+      .filter((r) => r.matchScore > 0) // exclude technicians with 0 score (no category match)
       .sort((a, b) => b.matchScore - a.matchScore);
 
     const total = results.length;
-    const data  = results.slice((page - 1) * limit, page * limit);
+    const data = results.slice((page - 1) * limit, page * limit);
 
     return { data, total, page, limit };
   }
@@ -117,11 +120,13 @@ export class MatchingService {
     const category = query.serviceCategory.toLowerCase();
 
     // ── 1. Category match (40 pts) ────────────────────────────────────────
-    const primaryMatch = tech.specialization?.toLowerCase().includes(category) ||
-                         category.includes(tech.specialization?.toLowerCase() ?? '');
-    const secondaryMatch = tech.secondarySkills?.some(s =>
-      s.toLowerCase().includes(category) || category.includes(s.toLowerCase())
-    ) ?? false;
+    const primaryMatch =
+      tech.specialization?.toLowerCase().includes(category) ||
+      category.includes(tech.specialization?.toLowerCase() ?? '');
+    const secondaryMatch =
+      tech.secondarySkills?.some(
+        (s) => s.toLowerCase().includes(category) || category.includes(s.toLowerCase()),
+      ) ?? false;
 
     let categoryMatch = false;
     if (primaryMatch) {
@@ -134,11 +139,19 @@ export class MatchingService {
       reasons.push(`Has secondary skill matching ${query.serviceCategory}`);
     } else {
       // No category match — return 0 to exclude
-      return { technician: tech, matchScore: 0, matchReasons: [], categoryMatch: false, availabilityMatch: false, hasActiveQuote: false };
+      return {
+        technician: tech,
+        matchScore: 0,
+        matchReasons: [],
+        categoryMatch: false,
+        availabilityMatch: false,
+        hasActiveQuote: false,
+      };
     }
 
     // ── 2. Availability (20 pts) ──────────────────────────────────────────
-    const availabilityMatch = tech.availability === 'AVAILABLE' || tech.availability === 'APPOINTMENT';
+    const availabilityMatch =
+      tech.availability === 'AVAILABLE' || tech.availability === 'APPOINTMENT';
     if (tech.availability === 'AVAILABLE') {
       score += 20;
       reasons.push('Available now');
@@ -150,21 +163,41 @@ export class MatchingService {
 
     // ── 3. Rating (20 pts) ────────────────────────────────────────────────
     const rating = tech.avgRating ?? 0;
-    if (rating >= 4.5) { score += 20; reasons.push(`Top rated ${rating.toFixed(1)}★`); }
-    else if (rating >= 4.0) { score += 15; reasons.push(`Highly rated ${rating.toFixed(1)}★`); }
-    else if (rating >= 3.0) { score += 10; reasons.push(`${rating.toFixed(1)}★ rating`); }
-    else if (rating > 0)    { score += 5; }
+    if (rating >= 4.5) {
+      score += 20;
+      reasons.push(`Top rated ${rating.toFixed(1)}★`);
+    } else if (rating >= 4.0) {
+      score += 15;
+      reasons.push(`Highly rated ${rating.toFixed(1)}★`);
+    } else if (rating >= 3.0) {
+      score += 10;
+      reasons.push(`${rating.toFixed(1)}★ rating`);
+    } else if (rating > 0) {
+      score += 5;
+    }
 
     // ── 4. Trust score (10 pts) ───────────────────────────────────────────
     const trust = tech.trustScore ?? 0;
-    if (trust >= 80) { score += 10; reasons.push('Highly trusted'); }
-    else if (trust >= 40) { score += 6; reasons.push('Verified'); }
+    if (trust >= 80) {
+      score += 10;
+      reasons.push('Highly trusted');
+    } else if (trust >= 40) {
+      score += 6;
+      reasons.push('Verified');
+    }
 
     // ── 5. Experience (10 pts) ────────────────────────────────────────────
     const exp = tech.yearsOfExperience ?? 0;
-    if (exp >= 5)      { score += 10; reasons.push(`${exp}+ years experience`); }
-    else if (exp >= 3) { score += 7;  reasons.push(`${exp} years experience`); }
-    else if (exp >= 1) { score += 4;  reasons.push(`${exp} year(s) experience`); }
+    if (exp >= 5) {
+      score += 10;
+      reasons.push(`${exp}+ years experience`);
+    } else if (exp >= 3) {
+      score += 7;
+      reasons.push(`${exp} years experience`);
+    } else if (exp >= 1) {
+      score += 4;
+      reasons.push(`${exp} year(s) experience`);
+    }
 
     return {
       technician: tech,
@@ -178,15 +211,16 @@ export class MatchingService {
 
   private async fetchActiveTechnicians(): Promise<Technician[]> {
     try {
-      const jwt = require('jsonwebtoken');
-      const token = jwt.sign({ sub: 'booking-service', role: 'ADMIN' }, this.jwtSecret, { expiresIn: '1m' });
+      const token = jwt.sign({ sub: 'booking-service', role: 'ADMIN' }, this.jwtSecret, {
+        expiresIn: '1m',
+      });
       const { data } = await firstValueFrom(
         this.http.get(`${this.accountUrl}/api/v1/admin/users?role=TECHNICIAN`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
       );
       // Only return ACTIVE technicians
-      return (data as any[]).filter(t => t.status === 'ACTIVE');
+      return (data as { status: string; id: string }[]).filter((t) => t.status === 'ACTIVE');
     } catch (err) {
       this.logger.warn(`Failed to fetch technicians: ${err}`);
       return [];

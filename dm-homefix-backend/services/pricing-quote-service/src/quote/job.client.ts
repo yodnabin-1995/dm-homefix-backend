@@ -21,10 +21,9 @@ export class JobClient {
   async getCompletedJobCount(technicianId: string): Promise<number> {
     try {
       const res = await firstValueFrom(
-        this.http.get(
-          `${this.url}/jobs/internal/technician/${technicianId}/stats`,
-          { headers: { 'x-internal-service': this.key } },
-        ),
+        this.http.get(`${this.url}/jobs/internal/technician/${technicianId}/stats`, {
+          headers: { 'x-internal-service': this.key },
+        }),
       );
       return res.data?.completedJobs ?? 0;
     } catch (err) {

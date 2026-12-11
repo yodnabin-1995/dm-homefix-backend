@@ -9,13 +9,13 @@ export const COMPLAINT_EVENTS = {
  *   DISMISSED = complaint was invalid / unsubstantiated → no score impact
  */
 export interface ComplaintResolvedEvent {
-  eventId:      string;
-  eventType:    typeof COMPLAINT_EVENTS.RESOLVED;
+  eventId: string;
+  eventType: typeof COMPLAINT_EVENTS.RESOLVED;
   eventVersion: '1.0';
-  occurredAt:   string;
-  complaintId:  string;
-  bookingId:    string;
-  customerId:   string;
+  occurredAt: string;
+  complaintId: string;
+  bookingId: string;
+  customerId: string;
   technicianId: string | null;
-  outcome:      'UPHELD' | 'DISMISSED';
+  outcome: 'UPHELD' | 'DISMISSED';
 }

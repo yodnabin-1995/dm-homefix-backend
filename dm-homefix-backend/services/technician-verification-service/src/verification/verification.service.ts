@@ -86,7 +86,11 @@ export class VerificationService {
     return updated;
   }
 
-  async resubmitApplication(applicationId: string, technicianId: string, dto: CreateApplicationDto) {
+  async resubmitApplication(
+    applicationId: string,
+    technicianId: string,
+    dto: CreateApplicationDto,
+  ) {
     const app = await this.getOwned(applicationId, technicianId);
     this.guard(app.status, 'RESUBMITTED');
     return this.prisma.verificationApplication.update({
@@ -116,7 +120,9 @@ export class VerificationService {
   }
 
   async reviewApplication(applicationId: string, adminId: string, dto: ReviewDecisionDto) {
-    const app = await this.prisma.verificationApplication.findUnique({ where: { id: applicationId } });
+    const app = await this.prisma.verificationApplication.findUnique({
+      where: { id: applicationId },
+    });
     if (!app) throw new NotFoundException('APPLICATION_NOT_FOUND');
     this.guard(app.status, dto.decision);
 
@@ -168,12 +174,18 @@ export class VerificationService {
       }
     }
 
-    await this.events.publishDecision(applicationId, app.technicianId, adminId, dto.decision, dto.reason);
+    await this.events.publishDecision(
+      applicationId,
+      app.technicianId,
+      adminId,
+      dto.decision,
+      dto.reason,
+    );
 
     // Notify technician of the decision
     const notifMap: Record<string, { subject: string; body: string }> = {
       APPROVED: {
-        subject: '🎉 Verification Approved — You\'re Now Verified!',
+        subject: "🎉 Verification Approved — You're Now Verified!",
         body: 'Congratulations! Your verification application has been approved. Your account is now active and customers can find and book your services. Start browsing open jobs!',
       },
       REJECTED: {
@@ -245,18 +257,20 @@ export class VerificationService {
     });
     const eligible = app?.status === 'APPROVED';
     const reasonMap: Record<string, string> = {
-      SUSPENDED:            'Your verification is currently suspended. Contact support.',
-      REJECTED:             'Your verification application was rejected. Please reapply.',
-      REVOKED:              'Your verification has been revoked. Contact support.',
-      PENDING_REVIEW:       'Your verification application is still under review.',
-      RESUBMITTED:          'Your resubmitted application is still under review.',
-      INFORMATION_REQUESTED:'Additional information was requested for your application.',
-      DRAFT:                'You have not submitted a verification application yet.',
+      SUSPENDED: 'Your verification is currently suspended. Contact support.',
+      REJECTED: 'Your verification application was rejected. Please reapply.',
+      REVOKED: 'Your verification has been revoked. Contact support.',
+      PENDING_REVIEW: 'Your verification application is still under review.',
+      RESUBMITTED: 'Your resubmitted application is still under review.',
+      INFORMATION_REQUESTED: 'Additional information was requested for your application.',
+      DRAFT: 'You have not submitted a verification application yet.',
     };
     return {
       eligible,
       status: app?.status ?? null,
-      reason: eligible ? null : (reasonMap[app?.status ?? ''] ?? 'Verification required before accepting bookings.'),
+      reason: eligible
+        ? null
+        : (reasonMap[app?.status ?? ''] ?? 'Verification required before accepting bookings.'),
     };
   }
 

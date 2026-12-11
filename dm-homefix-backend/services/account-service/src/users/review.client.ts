@@ -3,7 +3,10 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 
-interface ReviewStats { avgRating: number; totalReviews: number }
+interface ReviewStats {
+  avgRating: number;
+  totalReviews: number;
+}
 
 @Injectable()
 export class ReviewClient {

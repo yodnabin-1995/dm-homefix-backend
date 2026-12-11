@@ -5,7 +5,7 @@ import { TrustScoreController } from './trust-score.controller';
 @Global()
 @Module({
   controllers: [TrustScoreController],
-  providers:   [TrustScoreEngine],
-  exports:     [TrustScoreEngine],
+  providers: [TrustScoreEngine],
+  exports: [TrustScoreEngine],
 })
 export class TrustScoreModule {}

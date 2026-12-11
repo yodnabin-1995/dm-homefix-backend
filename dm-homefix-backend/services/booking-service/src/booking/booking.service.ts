@@ -67,14 +67,14 @@ export class BookingService {
   }
 
   // ── Helper: enrich booking with service name ──────────────────────────────
-  private async enrichBooking(booking: any) {
+  private async enrichBooking(booking: Record<string, unknown>) {
     const serviceCategoryName = await this.fetchServiceCategoryName(booking.serviceCategoryId);
     return { ...booking, serviceCategoryName };
   }
 
   // ── Helper: enrich multiple bookings ──────────────────────────────────────
-  private async enrichBookings(bookings: any[]) {
-    return Promise.all(bookings.map(b => this.enrichBooking(b)));
+  private async enrichBookings(bookings: Record<string, unknown>[]) {
+    return Promise.all(bookings.map((b) => this.enrichBooking(b)));
   }
 
   // ── Create booking ────────────────────────────────────────────────────────
@@ -114,11 +114,13 @@ export class BookingService {
     } satisfies BookingCreatedEvent);
 
     // Notify all admins of the new booking
-    this.adminNotif.notify({
-      type: 'BOOKING',
-      subject: '📋 New Booking Created',
-      body: `A customer has created a new ${dto.serviceCategoryId} booking in ${dto.location}. Log in to the admin portal to manage it.`,
-    }).catch(() => {}); // fire-and-forget
+    this.adminNotif
+      .notify({
+        type: 'BOOKING',
+        subject: '📋 New Booking Created',
+        body: `A customer has created a new ${dto.serviceCategoryId} booking in ${dto.location}. Log in to the admin portal to manage it.`,
+      })
+      .catch(() => {}); // fire-and-forget
 
     return booking;
   }
@@ -275,22 +277,22 @@ export class BookingService {
     const allBookings = await this.prisma.booking.findMany({
       where: {
         status: { in: ['PENDING', 'CONFIRMED'] },
-        OR: [
-          { technicianId: null },
-          { technicianId: technicianId },
-        ],
+        OR: [{ technicianId: null }, { technicianId: technicianId }],
       },
-      orderBy: [
-        { technicianId: 'desc' },
-        { createdAt: 'asc' },
-      ],
+      orderBy: [{ technicianId: 'desc' }, { createdAt: 'asc' }],
     });
 
     // If technician has a specialization, sort matching bookings first
     if (specialization) {
-      const skills = [specialization, ...(secondarySkills ?? [])].map(s => s.toLowerCase());
-      const matched   = allBookings.filter(b => skills.some(s => b.serviceCategoryId.toLowerCase().includes(s) || s.includes(b.serviceCategoryId.toLowerCase())));
-      const unmatched = allBookings.filter(b => !matched.find(m => m.id === b.id));
+      const skills = [specialization, ...(secondarySkills ?? [])].map((s) => s.toLowerCase());
+      const matched = allBookings.filter((b) =>
+        skills.some(
+          (s) =>
+            b.serviceCategoryId.toLowerCase().includes(s) ||
+            s.includes(b.serviceCategoryId.toLowerCase()),
+        ),
+      );
+      const unmatched = allBookings.filter((b) => !matched.find((m) => m.id === b.id));
       return this.enrichBookings([...matched, ...unmatched]);
     }
 
@@ -316,9 +318,7 @@ export class BookingService {
         this.http.get(`${this.tvUrl}/api/v1/verification/eligibility/${technicianId}`),
       );
       if (!res.data?.eligible) {
-        throw new BadRequestException(
-          res.data?.reason ?? 'TECHNICIAN_NOT_ELIGIBLE',
-        );
+        throw new BadRequestException(res.data?.reason ?? 'TECHNICIAN_NOT_ELIGIBLE');
       }
     } catch (e: unknown) {
       if (e instanceof BadRequestException) throw e;
@@ -428,15 +428,25 @@ export class BookingService {
   }
 
   // ── #3 List with filter + pagination ─────────────────────────────────────
-  async findAllFiltered(customerId: string, opts: {
-    status?: string; page?: number; limit?: number; service?: string;
-  }) {
-    const page  = Math.max(1, opts.page  ?? 1);
+  async findAllFiltered(
+    customerId: string,
+    opts: {
+      status?: string;
+      page?: number;
+      limit?: number;
+      service?: string;
+    },
+  ) {
+    const page = Math.max(1, opts.page ?? 1);
     const limit = Math.min(50, opts.limit ?? 20);
-    const skip  = (page - 1) * limit;
+    const skip = (page - 1) * limit;
 
-    const where: any = { customerId };
-    if (opts.status)  where.status = opts.status;
+    const where: {
+      customerId: string;
+      status?: string;
+      serviceCategoryId?: { contains: string; mode: string };
+    } = { customerId };
+    if (opts.status) where.status = opts.status;
     if (opts.service) where.serviceCategoryId = { contains: opts.service, mode: 'insensitive' };
 
     const [bookings, total] = await Promise.all([
@@ -454,8 +464,12 @@ export class BookingService {
     });
     const counts: Record<string, number> = {
       total: bookings.length,
-      PENDING: 0, CONFIRMED: 0, ASSIGNED: 0,
-      IN_PROGRESS: 0, COMPLETED: 0, CANCELLED: 0,
+      PENDING: 0,
+      CONFIRMED: 0,
+      ASSIGNED: 0,
+      IN_PROGRESS: 0,
+      COMPLETED: 0,
+      CANCELLED: 0,
     };
     for (const b of bookings) counts[b.status] = (counts[b.status] ?? 0) + 1;
     return counts;
@@ -467,14 +481,16 @@ export class BookingService {
     if (!b) throw new NotFoundException('BOOKING_NOT_FOUND');
     if (b.customerId !== customerId) throw new ForbiddenException();
     if (!['ASSIGNED', 'IN_PROGRESS'].includes(b.status))
-      throw new BadRequestException('RESCHEDULE_NOT_ALLOWED: booking must be ASSIGNED or IN_PROGRESS');
+      throw new BadRequestException(
+        'RESCHEDULE_NOT_ALLOWED: booking must be ASSIGNED or IN_PROGRESS',
+      );
 
     return this.prisma.booking.update({
       where: { id: bookingId },
       data: {
-        rescheduleRequestedAt:  new Date(),
+        rescheduleRequestedAt: new Date(),
         rescheduleProposedTime: new Date(proposedTime),
-        rescheduleStatus:       'PENDING_RESCHEDULE',
+        rescheduleStatus: 'PENDING_RESCHEDULE',
       },
     });
   }
@@ -486,7 +502,9 @@ export class BookingService {
     if (b.rescheduleStatus !== 'PENDING_RESCHEDULE')
       throw new BadRequestException('NO_PENDING_RESCHEDULE');
 
-    const data: any = { rescheduleStatus: accept ? 'ACCEPTED' : 'DECLINED' };
+    const data: { rescheduleStatus: string; preferredSchedule?: Date } = {
+      rescheduleStatus: accept ? 'ACCEPTED' : 'DECLINED',
+    };
     // If accepted, update the preferredSchedule to the proposed time
     if (accept && b.rescheduleProposedTime) {
       data.preferredSchedule = b.rescheduleProposedTime;

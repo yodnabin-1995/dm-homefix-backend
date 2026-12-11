@@ -15,15 +15,15 @@ export class BookingStorageService implements OnModuleInit {
   private readonly ssl: boolean;
 
   constructor(private config: ConfigService) {
-    this.region     = config.get('MINIO_REGION', 'us-east-1');
+    this.region = config.get('MINIO_REGION', 'us-east-1');
     this.publicHost = config.get('MINIO_PUBLIC_HOST', 'localhost');
-    this.port       = config.get('MINIO_PORT', '9000');
-    this.ssl        = config.get('MINIO_USE_SSL', 'false') === 'true';
+    this.port = config.get('MINIO_PORT', '9000');
+    this.ssl = config.get('MINIO_USE_SSL', 'false') === 'true';
 
     this.client = new Minio.Client({
-      endPoint:  config.get('MINIO_ENDPOINT', 'minio'),
-      port:      parseInt(this.port, 10),
-      useSSL:    this.ssl,
+      endPoint: config.get('MINIO_ENDPOINT', 'minio'),
+      port: parseInt(this.port, 10),
+      useSSL: this.ssl,
       accessKey: config.get('MINIO_ACCESS_KEY', 'dmhomefix'),
       secretKey: config.get('MINIO_SECRET_KEY', 'dmhomefix_dev'),
     });
@@ -39,12 +39,14 @@ export class BookingStorageService implements OnModuleInit {
           BOOKING_IMAGES_BUCKET,
           JSON.stringify({
             Version: '2012-10-17',
-            Statement: [{
-              Effect: 'Allow',
-              Principal: { AWS: ['*'] },
-              Action: ['s3:GetObject'],
-              Resource: [`arn:aws:s3:::${BOOKING_IMAGES_BUCKET}/*`],
-            }],
+            Statement: [
+              {
+                Effect: 'Allow',
+                Principal: { AWS: ['*'] },
+                Action: ['s3:GetObject'],
+                Resource: [`arn:aws:s3:::${BOOKING_IMAGES_BUCKET}/*`],
+              },
+            ],
           }),
         );
         this.logger.log(`Created public bucket: ${BOOKING_IMAGES_BUCKET}`);

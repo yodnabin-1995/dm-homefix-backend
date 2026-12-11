@@ -1,7 +1,7 @@
 export const BOOKING_EVENTS = {
-  CREATED:        'booking.created',
-  CANCELLED:      'booking.cancelled',
-  ASSIGNED:       'booking.assigned',
+  CREATED: 'booking.created',
+  CANCELLED: 'booking.cancelled',
+  ASSIGNED: 'booking.assigned',
   STATUS_CHANGED: 'booking.status_changed',
 } as const;
 

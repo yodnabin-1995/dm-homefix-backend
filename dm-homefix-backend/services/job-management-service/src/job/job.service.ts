@@ -9,7 +9,7 @@ import { CreateJobDto } from './dto/create-job.dto';
 import { UpdateJobStatusDto } from './dto/update-job-status.dto';
 import { BookingClient } from './booking.client';
 import { EventPublisher } from '@app/contracts/rabbitmq/event-publisher.service';
-import { JOB_EVENTS, JobStatusChangedEvent } from '@app/contracts/events/job.events';
+import { JOB_EVENTS } from '@app/contracts/events/job.events';
 import { v4 as uuidv4 } from 'uuid';
 
 const TRANSITIONS: Record<string, string[]> = {
@@ -85,7 +85,7 @@ export class JobService {
     const booking = await this.bookingClient.getBooking(job.bookingId);
     const serviceLabel = booking?.serviceCategoryId ?? 'your service';
 
-    // ── Publish RabbitMQ event (notification-service handles notifications) 
+    // ── Publish RabbitMQ event (notification-service handles notifications)
     this.events.publish({
       eventId: uuidv4(),
       eventType: JOB_EVENTS.STATUS_CHANGED,
@@ -112,7 +112,7 @@ export class JobService {
       include: { statusHistory: { orderBy: { createdAt: 'asc' } } },
     });
     if (!job) throw new NotFoundException('JOB_NOT_FOUND');
-    
+
     // Enrich with booking details
     const booking = await this.bookingClient.getBooking(job.bookingId);
     return {
@@ -123,31 +123,43 @@ export class JobService {
   }
 
   async getJobsByTechnician(technicianId: string) {
-    const jobs = await this.prisma.job.findMany({ 
-      where: { technicianId }, 
-      orderBy: { createdAt: 'desc' } 
+    const jobs = await this.prisma.job.findMany({
+      where: { technicianId },
+      orderBy: { createdAt: 'desc' },
     });
-    
+
     // Enrich each job with booking details + payment amount
-    return Promise.all(jobs.map(async (job: { id: string; bookingId: string; technicianId: string; status: string; completedAt: Date | null; createdAt: Date; updatedAt: Date }) => {
-      const booking = await this.bookingClient.getBooking(job.bookingId);
-      
-      // Fetch payment for completed jobs
-      let finalAmount = null;
-      if (job.status === 'COMPLETED') {
-        const payment = await this.bookingClient.getPayment(job.bookingId);
-        if (payment) {
-          finalAmount = payment.amountMinorUnits / 100; // Convert minor units to major (cents to ETB)
-        }
-      }
-      
-      return {
-        ...job,
-        serviceCategoryId: booking?.serviceCategoryId ?? null,
-        location: booking?.location ?? null,
-        finalAmount,
-      };
-    }));
+    return Promise.all(
+      jobs.map(
+        async (job: {
+          id: string;
+          bookingId: string;
+          technicianId: string;
+          status: string;
+          completedAt: Date | null;
+          createdAt: Date;
+          updatedAt: Date;
+        }) => {
+          const booking = await this.bookingClient.getBooking(job.bookingId);
+
+          // Fetch payment for completed jobs
+          let finalAmount = null;
+          if (job.status === 'COMPLETED') {
+            const payment = await this.bookingClient.getPayment(job.bookingId);
+            if (payment) {
+              finalAmount = payment.amountMinorUnits / 100; // Convert minor units to major (cents to ETB)
+            }
+          }
+
+          return {
+            ...job,
+            serviceCategoryId: booking?.serviceCategoryId ?? null,
+            location: booking?.location ?? null,
+            finalAmount,
+          };
+        },
+      ),
+    );
   }
 
   async adminList() {

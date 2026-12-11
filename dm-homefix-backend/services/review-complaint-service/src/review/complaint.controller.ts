@@ -1,6 +1,13 @@
 import {
-  Controller, Get, Post, Patch, Body, Param,
-  UseGuards, Req, ParseUUIDPipe,
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Body,
+  Param,
+  UseGuards,
+  Req,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -46,12 +53,16 @@ export class ComplaintController {
   @Get()
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: list all complaints' })
-  findAll() { return this.svc.findAll(); }
+  findAll() {
+    return this.svc.findAll();
+  }
 
   @Get(':id')
   @Roles('ADMIN', 'CUSTOMER')
   @ApiOperation({ summary: 'Get complaint by ID' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) { return this.svc.findOne(id); }
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.findOne(id);
+  }
 
   @Patch(':id/status')
   @Roles('ADMIN')

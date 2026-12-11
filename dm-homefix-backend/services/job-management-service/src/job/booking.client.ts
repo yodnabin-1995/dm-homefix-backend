@@ -64,7 +64,7 @@ export class BookingClient {
           headers: { 'x-internal-service': this.key },
         }),
       );
-      
+
       // Returns array of payments, pick the latest successful one
       const payments = res.data as Array<{
         id: string;
@@ -75,8 +75,8 @@ export class BookingClient {
         providerRef: string;
         createdAt: string;
       }>;
-      
-      const successful = payments.find(p => p.status === 'SUCCESSFUL');
+
+      const successful = payments.find((p) => p.status === 'SUCCESSFUL');
       if (successful) {
         return {
           amountMinorUnits: successful.amountMinorUnits,
@@ -84,7 +84,7 @@ export class BookingClient {
           status: successful.status,
         };
       }
-      
+
       return null;
     } catch {
       return null;

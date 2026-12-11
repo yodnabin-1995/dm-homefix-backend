@@ -11,21 +11,24 @@ export const STORAGE_BUCKETS = {
 export class StorageService implements OnModuleInit {
   private readonly logger = new Logger(StorageService.name);
   private readonly internalClient: Minio.Client; // internal ops (minio hostname)
-  private readonly presignClient: Minio.Client;  // presigning (localhost → browser-safe)
+  private readonly presignClient: Minio.Client; // presigning (localhost → browser-safe)
   private readonly region: string;
 
   constructor(private config: ConfigService) {
     this.region = config.get('MINIO_REGION', 'us-east-1');
 
-    const port      = parseInt(config.get('MINIO_PORT', '9000'), 10);
-    const useSSL    = config.get('MINIO_USE_SSL',    'false') === 'true';
+    const port = parseInt(config.get('MINIO_PORT', '9000'), 10);
+    const useSSL = config.get('MINIO_USE_SSL', 'false') === 'true';
     const accessKey = config.get('MINIO_ACCESS_KEY', 'dmhomefix');
     const secretKey = config.get('MINIO_SECRET_KEY', 'dmhomefix_dev');
 
     // Internal client — Docker hostname for container-to-container ops
     this.internalClient = new Minio.Client({
       endPoint: config.get('MINIO_ENDPOINT', 'minio'),
-      port, useSSL, accessKey, secretKey,
+      port,
+      useSSL,
+      accessKey,
+      secretKey,
     });
 
     // Presign client — uses 'localhost' as endPoint.
@@ -34,7 +37,10 @@ export class StorageService implements OnModuleInit {
     // The signed URL will contain 'localhost:9000' which the browser can open directly.
     this.presignClient = new Minio.Client({
       endPoint: 'localhost',
-      port, useSSL, accessKey, secretKey,
+      port,
+      useSSL,
+      accessKey,
+      secretKey,
     });
   }
 

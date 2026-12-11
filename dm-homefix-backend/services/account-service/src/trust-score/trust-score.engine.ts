@@ -5,7 +5,7 @@ import * as amqplib from 'amqplib';
 import { v4 as uuidv4 } from 'uuid';
 
 const EXCHANGE = 'dm.homefix.events';
-const QUEUE    = 'account-service.trust-score';
+const QUEUE = 'account-service.trust-score';
 
 /**
  * Trust Score Engine
@@ -45,13 +45,13 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
   private readonly url: string;
 
   // Bayesian constants
-  private readonly BAYES_M = 5;        // minimum reviews needed for full confidence
+  private readonly BAYES_M = 5; // minimum reviews needed for full confidence
   private readonly PLATFORM_AVG = 4.0; // platform-wide average rating
 
   // Penalty constants
-  private readonly CANCEL_PENALTY_TECH = 3;    // pts per unexcused cancellation
-  private readonly CANCEL_PENALTY_CUST = 3;    // pts per cancellation
-  private readonly COMPLAINT_PENALTY   = 5;    // pts per upheld complaint
+  private readonly CANCEL_PENALTY_TECH = 3; // pts per unexcused cancellation
+  private readonly CANCEL_PENALTY_CUST = 3; // pts per cancellation
+  private readonly COMPLAINT_PENALTY = 5; // pts per upheld complaint
 
   constructor(
     private prisma: PrismaService,
@@ -60,11 +60,21 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     this.url = config.get('RABBITMQ_URL', 'amqp://guest:guest@localhost:5672');
   }
 
-  async onModuleInit() { await this.connect(); }
+  async onModuleInit() {
+    await this.connect();
+  }
 
   async onModuleDestroy() {
-    try { await this.ch?.close(); } catch { /* ignore */ }
-    try { await this.conn?.close(); } catch { /* ignore */ }
+    try {
+      await this.ch?.close();
+    } catch {
+      /* ignore */
+    }
+    try {
+      await this.conn?.close();
+    } catch {
+      /* ignore */
+    }
   }
 
   // ── RabbitMQ connection ─────────────────────────────────────────────────────
@@ -72,7 +82,7 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     for (let i = 0; i < retries; i++) {
       try {
         this.conn = await amqplib.connect(this.url);
-        this.ch   = await this.conn.createChannel();
+        this.ch = await this.conn.createChannel();
         await this.ch.assertExchange(EXCHANGE, 'topic', { durable: true });
         await this.ch.assertQueue(QUEUE, { durable: true });
 
@@ -109,7 +119,8 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     if (this.reconnectTimer) return;
     this.reconnectTimer = setTimeout(async () => {
       this.reconnectTimer = null;
-      this.conn = null; this.ch = null;
+      this.conn = null;
+      this.ch = null;
       await this.connect();
     }, 5000);
   }
@@ -170,10 +181,7 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
   }
 
   /** booking.cancelled → penalise technician reliability + customer cancellation */
-  private async onBookingCancelled(event: {
-    technicianId: string | null;
-    customerId: string;
-  }) {
+  private async onBookingCancelled(event: { technicianId: string | null; customerId: string }) {
     if (event.technicianId) {
       // Technician cancelled — reduce reliability score
       await this.applyTechnicianCancellationPenalty(event.technicianId);
@@ -203,12 +211,12 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     });
     if (!account) return;
 
-    const prevScore = account.trustScore ?? 0;
-    const newVerif  = 25;
+    const _prevScore = account.trustScore ?? 0;
+    const newVerif = 25;
 
     await this.prisma.account.update({
       where: { id: event.technicianId },
-      data:  { techScoreVerification: newVerif },
+      data: { techScoreVerification: newVerif },
     });
 
     await this.recalculateTechnicianScore(event.technicianId, 'verification_approved');
@@ -245,30 +253,32 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     `.catch(() => [] as { rating: number; created_at: Date }[]);
 
     // If Prisma raw fails (different schema), fall back to 0
-    const v     = reviews.length;
-    const now   = Date.now();
+    const v = reviews.length;
+    const now = Date.now();
     const decay = 180 * 24 * 3600 * 1000; // 180 days in ms
 
     // Apply time-decay weight to each review's contribution
     const weightedSum = reviews.reduce((sum, r) => {
-      const age    = now - new Date(r.created_at).getTime();
+      const age = now - new Date(r.created_at).getTime();
       const weight = age > decay ? 0.7 : 1.0;
       return sum + r.rating * weight;
     }, 0);
     const totalWeight = reviews.reduce((sum, r) => {
-      const age    = now - new Date(r.created_at).getTime();
+      const age = now - new Date(r.created_at).getTime();
       return sum + (age > decay ? 0.7 : 1.0);
     }, 0);
 
-    const userAvg     = totalWeight > 0 ? weightedSum / totalWeight : 0;
-    const bayesRating = v > 0
-      ? (v / (v + this.BAYES_M)) * userAvg + (this.BAYES_M / (v + this.BAYES_M)) * this.PLATFORM_AVG
-      : 0;
+    const userAvg = totalWeight > 0 ? weightedSum / totalWeight : 0;
+    const bayesRating =
+      v > 0
+        ? (v / (v + this.BAYES_M)) * userAvg +
+          (this.BAYES_M / (v + this.BAYES_M)) * this.PLATFORM_AVG
+        : 0;
     const ratingScore = v > 0 ? Math.round((bayesRating / 5) * 20) : 0;
 
     // ── 3. Completion (20 pts, capped at 50 completed jobs) ───────────────────
     const completedJobs = await this.fetchCompletedJobCount(technicianId);
-    const decayedJobs   = await this.applyJobTimeDecay(technicianId);
+    const decayedJobs = await this.applyJobTimeDecay(technicianId);
     const completionScore = Math.round(Math.min(decayedJobs / 50, 1) * 20);
 
     // ── 4. Reliability (starts at 15, was stored in DB, only reduced by penalties)
@@ -280,8 +290,15 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     // ── 6. Communication (5 pts, static)
     const comms = 5;
 
-    const subScores = { verification, ratingScore, completionScore, reliability, complaints, comms };
-    const newScore  = Math.min(
+    const subScores = {
+      verification,
+      ratingScore,
+      completionScore,
+      reliability,
+      complaints,
+      comms,
+    };
+    const newScore = Math.min(
       verification + ratingScore + completionScore + reliability + complaints + comms,
       100,
     );
@@ -290,26 +307,31 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     await this.prisma.account.update({
       where: { id: technicianId },
       data: {
-        trustScore:         newScore,
-        avgRating:          v > 0 ? Math.round(userAvg * 10) / 10 : 0,
-        totalJobs:          completedJobs,
-        techScoreRating:    ratingScore,
+        trustScore: newScore,
+        avgRating: v > 0 ? Math.round(userAvg * 10) / 10 : 0,
+        totalJobs: completedJobs,
+        techScoreRating: ratingScore,
         techScoreCompletion: completionScore,
-        techScoreComms:     comms,
+        techScoreComms: comms,
       },
     });
 
     await this.recordHistory(technicianId, 'TECHNICIAN', prevScore, newScore, trigger, subScores);
-    this.logger.log(`Technician ${technicianId} trust score: ${prevScore} → ${newScore} (${trigger})`);
+    this.logger.log(
+      `Technician ${technicianId} trust score: ${prevScore} → ${newScore} (${trigger})`,
+    );
   }
 
   private async applyTechnicianCancellationPenalty(technicianId: string) {
     const account = await this.prisma.account.findUnique({ where: { id: technicianId } });
     if (!account) return;
-    const newReliability = Math.max(0, (account.techScoreReliability ?? 15) - this.CANCEL_PENALTY_TECH);
+    const newReliability = Math.max(
+      0,
+      (account.techScoreReliability ?? 15) - this.CANCEL_PENALTY_TECH,
+    );
     await this.prisma.account.update({
       where: { id: technicianId },
-      data:  { techScoreReliability: newReliability },
+      data: { techScoreReliability: newReliability },
     });
     await this.recalculateTechnicianScore(technicianId, 'job_cancelled');
   }
@@ -320,7 +342,7 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     const newComplaints = Math.max(0, (account.techScoreComplaints ?? 15) - this.COMPLAINT_PENALTY);
     await this.prisma.account.update({
       where: { id: technicianId },
-      data:  { techScoreComplaints: newComplaints },
+      data: { techScoreComplaints: newComplaints },
     });
     await this.recalculateTechnicianScore(technicianId, 'complaint_resolved');
   }
@@ -333,7 +355,7 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
 
     // ── 1. Completion (25 pts, capped at 20 completed bookings) ──────────────
     const completedBookings = await this.fetchCustomerCompletedBookings(customerId);
-    const completionScore   = Math.round(Math.min(completedBookings / 20, 1) * 25);
+    const completionScore = Math.round(Math.min(completedBookings / 20, 1) * 25);
 
     // ── 2. Payment (starts at 25, reduced by penalties stored in DB) ──────────
     const paymentScore = Math.max(0, account.custScorePayment ?? 25);
@@ -350,9 +372,21 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     // ── 6. Account integrity (email +5, phone +5) ─────────────────────────────
     const integrityScore = (account.isEmailVerified ? 5 : 0) + (account.isPhoneVerified ? 5 : 0);
 
-    const subScores = { completionScore, paymentScore, cancellationScore, complaintScore, commsScore, integrityScore };
-    const newScore  = Math.min(
-      completionScore + paymentScore + cancellationScore + complaintScore + commsScore + integrityScore,
+    const subScores = {
+      completionScore,
+      paymentScore,
+      cancellationScore,
+      complaintScore,
+      commsScore,
+      integrityScore,
+    };
+    const newScore = Math.min(
+      completionScore +
+        paymentScore +
+        cancellationScore +
+        complaintScore +
+        commsScore +
+        integrityScore,
       100,
     );
     const prevScore = account.customerTrustScore ?? 50;
@@ -360,10 +394,10 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     await this.prisma.account.update({
       where: { id: customerId },
       data: {
-        customerTrustScore:   newScore,
-        custScoreCompletion:  completionScore,
-        custScoreComms:       commsScore,
-        custScoreIntegrity:   integrityScore,
+        customerTrustScore: newScore,
+        custScoreCompletion: completionScore,
+        custScoreComms: commsScore,
+        custScoreIntegrity: integrityScore,
       },
     });
 
@@ -374,10 +408,13 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
   private async applyCustomerCancellationPenalty(customerId: string) {
     const account = await this.prisma.account.findUnique({ where: { id: customerId } });
     if (!account) return;
-    const newCancellation = Math.max(0, (account.custScoreCancellation ?? 15) - this.CANCEL_PENALTY_CUST);
+    const newCancellation = Math.max(
+      0,
+      (account.custScoreCancellation ?? 15) - this.CANCEL_PENALTY_CUST,
+    );
     await this.prisma.account.update({
       where: { id: customerId },
-      data:  { custScoreCancellation: newCancellation },
+      data: { custScoreCancellation: newCancellation },
     });
     await this.recalculateCustomerScore(customerId, 'booking_cancelled');
   }
@@ -388,7 +425,7 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     const newComplaints = Math.max(0, (account.custScoreComplaints ?? 15) - this.COMPLAINT_PENALTY);
     await this.prisma.account.update({
       where: { id: customerId },
-      data:  { custScoreComplaints: newComplaints },
+      data: { custScoreComplaints: newComplaints },
     });
     await this.recalculateCustomerScore(customerId, 'complaint_resolved');
   }
@@ -399,7 +436,7 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     const newPayment = Math.max(0, (account.custScorePayment ?? 25) - 5);
     await this.prisma.account.update({
       where: { id: customerId },
-      data:  { custScorePayment: newPayment },
+      data: { custScorePayment: newPayment },
     });
     await this.recalculateCustomerScore(customerId, 'payment_outcome');
   }
@@ -414,7 +451,7 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     // TrustScoreEngine reads the last-persisted totalJobs from the account row
     // (kept fresh by the existing enrichment path) as a lightweight fallback.
     const account = await this.prisma.account.findUnique({
-      where:  { id: technicianId },
+      where: { id: technicianId },
       select: { totalJobs: true },
     });
     return account?.totalJobs ?? 0;
@@ -426,7 +463,7 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
     // so we use the totalJobs stored on the account (updated each list call)
     // with a conservative 10% decay applied for accounts older than 180 days.
     const account = await this.prisma.account.findUnique({
-      where:  { id: technicianId },
+      where: { id: technicianId },
       select: { totalJobs: true, createdAt: true },
     });
     if (!account) return 0;
@@ -453,7 +490,7 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
   ) {
     await this.prisma.trustScoreHistory.create({
       data: {
-        id:        uuidv4(),
+        id: uuidv4(),
         accountId,
         scoreType,
         prevScore,
@@ -472,32 +509,68 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
 
     if (account.role === 'TECHNICIAN') {
       return {
-        type:  'TECHNICIAN',
+        type: 'TECHNICIAN',
         total: account.trustScore,
         level: this.getLevel(account.trustScore),
         breakdown: {
-          verification:  { score: account.techScoreVerification, max: 25, label: 'Identity & Qualification Verified' },
-          rating:        { score: account.techScoreRating,       max: 20, label: 'Customer Ratings & Reviews'        },
-          completion:    { score: account.techScoreCompletion,   max: 20, label: 'Job Completion History'            },
-          reliability:   { score: account.techScoreReliability,  max: 15, label: 'Reliability & Punctuality'         },
-          complaints:    { score: account.techScoreComplaints,   max: 15, label: 'Complaints & Dispute History'      },
-          communication: { score: account.techScoreComms,        max:  5, label: 'Communication & Responsiveness'    },
+          verification: {
+            score: account.techScoreVerification,
+            max: 25,
+            label: 'Identity & Qualification Verified',
+          },
+          rating: { score: account.techScoreRating, max: 20, label: 'Customer Ratings & Reviews' },
+          completion: {
+            score: account.techScoreCompletion,
+            max: 20,
+            label: 'Job Completion History',
+          },
+          reliability: {
+            score: account.techScoreReliability,
+            max: 15,
+            label: 'Reliability & Punctuality',
+          },
+          complaints: {
+            score: account.techScoreComplaints,
+            max: 15,
+            label: 'Complaints & Dispute History',
+          },
+          communication: {
+            score: account.techScoreComms,
+            max: 5,
+            label: 'Communication & Responsiveness',
+          },
         },
       };
     }
 
     if (account.role === 'CUSTOMER') {
       return {
-        type:  'CUSTOMER',
+        type: 'CUSTOMER',
         total: account.customerTrustScore,
         level: this.getLevel(account.customerTrustScore ?? 50),
         breakdown: {
-          completion:    { score: account.custScoreCompletion,   max: 25, label: 'Booking Completion History'       },
-          payment:       { score: account.custScorePayment,      max: 25, label: 'Payment Reliability'              },
-          cancellation:  { score: account.custScoreCancellation, max: 15, label: 'Cancellation Behavior'            },
-          complaints:    { score: account.custScoreComplaints,   max: 15, label: 'Complaint & Dispute History'      },
-          communication: { score: account.custScoreComms,        max: 10, label: 'Communication & Conduct'          },
-          integrity:     { score: account.custScoreIntegrity,    max: 10, label: 'Account Integrity'                },
+          completion: {
+            score: account.custScoreCompletion,
+            max: 25,
+            label: 'Booking Completion History',
+          },
+          payment: { score: account.custScorePayment, max: 25, label: 'Payment Reliability' },
+          cancellation: {
+            score: account.custScoreCancellation,
+            max: 15,
+            label: 'Cancellation Behavior',
+          },
+          complaints: {
+            score: account.custScoreComplaints,
+            max: 15,
+            label: 'Complaint & Dispute History',
+          },
+          communication: {
+            score: account.custScoreComms,
+            max: 10,
+            label: 'Communication & Conduct',
+          },
+          integrity: { score: account.custScoreIntegrity, max: 10, label: 'Account Integrity' },
         },
       };
     }
@@ -507,9 +580,16 @@ export class TrustScoreEngine implements OnModuleInit, OnModuleDestroy {
 
   getLevel(score: number): { label: string; display: string; color: string } {
     if (score >= 90) return { label: 'Excellent', display: 'Excellent Standing', color: '#16a34a' };
-    if (score >= 75) return { label: 'Good',      display: 'Good Standing',      color: '#2563eb' };
-    if (score >= 60) return { label: 'Fair',      display: 'Fair Standing',      color: '#d97706' };
-    if (score >= 40) return { label: 'Low',       display: 'Caution',            color: '#dc2626' };
-    return               { label: 'Critical',     display: 'Restricted',         color: '#7f1d1d' };
+    if (score >= 75) return { label: 'Good', display: 'Good Standing', color: '#2563eb' };
+    if (score >= 60) return { label: 'Fair', display: 'Fair Standing', color: '#d97706' };
+    if (score >= 40) return { label: 'Low', display: 'Caution', color: '#dc2626' };
+    return { label: 'Critical', display: 'Restricted', color: '#7f1d1d' };
+  }
+  async getHistory(accountId: string) {
+    return this.prisma.trustScoreHistory.findMany({
+      where: { accountId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
   }
 }

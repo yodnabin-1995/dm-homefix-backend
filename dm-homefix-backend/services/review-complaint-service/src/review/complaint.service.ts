@@ -18,19 +18,21 @@ export class ComplaintService {
     const complaint = await this.prisma.complaint.create({
       data: {
         id: uuidv4(),
-        bookingId:   dto.bookingId,
+        bookingId: dto.bookingId,
         customerId,
-        subject:     dto.subject,
+        subject: dto.subject,
         description: dto.description,
-        status:      'OPEN',
+        status: 'OPEN',
       },
     });
 
-    this.adminNotif.notify({
-      type:    'SYSTEM',
-      subject: '⚠️ New Customer Complaint',
-      body:    `A customer has submitted a complaint: "${dto.subject}". Log in to the admin portal to review and resolve it.`,
-    }).catch(() => {});
+    this.adminNotif
+      .notify({
+        type: 'SYSTEM',
+        subject: '⚠️ New Customer Complaint',
+        body: `A customer has submitted a complaint: "${dto.subject}". Log in to the admin portal to review and resolve it.`,
+      })
+      .catch(() => {});
 
     return complaint;
   }
@@ -65,7 +67,7 @@ export class ComplaintService {
       where: { id },
       data: {
         status,
-        outcome:    outcome ?? null,
+        outcome: outcome ?? null,
         resolution: resolution ?? null,
         resolvedBy: adminId,
         resolvedAt: ['RESOLVED', 'CLOSED'].includes(status) ? new Date() : undefined,
@@ -75,14 +77,14 @@ export class ComplaintService {
     // Publish complaint.resolved event so Trust Score Engine can act
     if (status === 'RESOLVED' && outcome) {
       this.events.publish({
-        eventId:      uuidv4(),
-        eventType:    COMPLAINT_EVENTS.RESOLVED,
+        eventId: uuidv4(),
+        eventType: COMPLAINT_EVENTS.RESOLVED,
         eventVersion: '1.0',
-        occurredAt:   new Date().toISOString(),
-        complaintId:  id,
-        bookingId:    complaint.bookingId,
-        customerId:   complaint.customerId,
-        technicianId: (complaint as any).technicianId ?? null,
+        occurredAt: new Date().toISOString(),
+        complaintId: id,
+        bookingId: complaint.bookingId,
+        customerId: complaint.customerId,
+        technicianId: (complaint as { technicianId?: string }).technicianId ?? null,
         outcome,
       } satisfies ComplaintResolvedEvent);
     }

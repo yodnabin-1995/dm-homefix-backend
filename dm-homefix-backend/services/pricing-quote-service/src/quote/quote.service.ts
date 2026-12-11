@@ -83,7 +83,7 @@ export class QuoteService {
 
     // Enrich each quote with technician profile + live completed job count (fetch in parallel)
     return Promise.all(
-      quotes.map(async (quote: any) => {
+      quotes.map(async (quote: { technicianId: string; [key: string]: unknown }) => {
         const [profile, completedJobs] = await Promise.all([
           this.accountClient.getTechnicianProfile(quote.technicianId),
           this.jobClient.getCompletedJobCount(quote.technicianId),
@@ -202,7 +202,7 @@ export class QuoteService {
 
     // Notify every OTHER technician whose quote was auto-declined
     await Promise.all(
-      otherQuotes.map(other =>
+      otherQuotes.map((other) =>
         this.notif.send({
           recipientId: other.technicianId,
           type: 'JOB',

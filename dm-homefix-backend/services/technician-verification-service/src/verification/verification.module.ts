@@ -23,6 +23,12 @@ import { StorageModule } from '../storage/storage.module';
     }),
   ],
   controllers: [VerificationController, EligibilityController, UploadController, StreamController],
-  providers: [VerificationService, EventPublisherService, NotificationClient, AdminNotifier, JwtStrategy],
+  providers: [
+    VerificationService,
+    EventPublisherService,
+    NotificationClient,
+    AdminNotifier,
+    JwtStrategy,
+  ],
 })
 export class VerificationModule {}

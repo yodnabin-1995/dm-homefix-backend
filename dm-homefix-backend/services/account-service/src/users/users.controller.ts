@@ -1,6 +1,17 @@
 import {
-  Controller, Get, Patch, Post, Delete, Body, UseGuards, Req,
-  UseInterceptors, UploadedFile, BadRequestException, Param, Query,
+  Controller,
+  Get,
+  Patch,
+  Post,
+  Delete,
+  Body,
+  UseGuards,
+  Req,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
+  Param,
+  Query,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiConsumes, ApiQuery } from '@nestjs/swagger';
@@ -27,10 +38,7 @@ export class UsersController {
 
   @Patch()
   @ApiOperation({ summary: 'Update current user profile' })
-  updateProfile(
-    @Req() req: { user: { sub: string } },
-    @Body() dto: UpdateProfileDto,
-  ) {
+  updateProfile(@Req() req: { user: { sub: string } }, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(req.user.sub, dto);
   }
 
@@ -67,10 +75,10 @@ export class TechnicianProfileController {
   // NOTE: specific routes must be before :id wildcard
   @Get()
   @ApiOperation({ summary: 'Public: list active technicians' })
-  @ApiQuery({ name: 'search',         required: false })
+  @ApiQuery({ name: 'search', required: false })
   @ApiQuery({ name: 'specialization', required: false })
   listTechnicians(
-    @Query('search')         search?: string,
+    @Query('search') search?: string,
     @Query('specialization') specialization?: string,
   ) {
     return this.usersService.listTechnicians(search, specialization);

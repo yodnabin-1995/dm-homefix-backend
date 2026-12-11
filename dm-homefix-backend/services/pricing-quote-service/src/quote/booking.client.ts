@@ -20,7 +20,7 @@ export class BookingClient {
   }
 
   /** Sync booking status to ASSIGNED via internal endpoint */
-  async assignTechnician(bookingId: string, technicianId: string): Promise<void> {
+  async assignTechnician(bookingId: string, _technicianId: string): Promise<void> {
     try {
       // Use internal-status endpoint (no JWT required, just internal service key)
       await firstValueFrom(
@@ -31,9 +31,7 @@ export class BookingClient {
         ),
       );
     } catch (err) {
-      this.logger.warn(
-        `Failed to assign booking ${bookingId} to ASSIGNED: ${err}`,
-      );
+      this.logger.warn(`Failed to assign booking ${bookingId} to ASSIGNED: ${err}`);
     }
   }
 

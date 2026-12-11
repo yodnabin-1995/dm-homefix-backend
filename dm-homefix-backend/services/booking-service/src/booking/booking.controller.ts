@@ -1,10 +1,29 @@
 import {
-  Controller, Get, Post, Patch, Body, Param, UseGuards,
-  Req, ParseUUIDPipe, Headers, UnauthorizedException,
-  Query, UploadedFile, UseInterceptors, BadRequestException,
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Body,
+  Param,
+  UseGuards,
+  Req,
+  ParseUUIDPipe,
+  Headers,
+  UnauthorizedException,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+  BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiOperation, ApiTags, ApiBody, ApiQuery, ApiConsumes } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiTags,
+  ApiBody,
+  ApiQuery,
+  ApiConsumes,
+} from '@nestjs/swagger';
 import { BookingService } from './booking.service';
 import { BookingStorageService } from './booking-storage.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
@@ -24,7 +43,8 @@ class UpdateStatusDto {
 }
 
 class RescheduleResponseDto {
-  @IsBoolean() @Type(() => Boolean)
+  @IsBoolean()
+  @Type(() => Boolean)
   accept: boolean;
 }
 
@@ -54,21 +74,21 @@ export class BookingController {
   @Get()
   @Roles('CUSTOMER')
   @ApiOperation({ summary: 'List my bookings (filter by status/service, paginated)' })
-  @ApiQuery({ name: 'status',  required: false })
+  @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'service', required: false })
-  @ApiQuery({ name: 'page',    required: false, type: Number })
-  @ApiQuery({ name: 'limit',   required: false, type: Number })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
   findAll(
     @Req() req: { user: { sub: string; role: string } },
-    @Query('status')  status?: string,
+    @Query('status') status?: string,
     @Query('service') service?: string,
-    @Query('page')    page?: string,
-    @Query('limit')   limit?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
     return this.svc.findAllFiltered(req.user.sub, {
       status,
       service,
-      page:  page  ? parseInt(page,  10) : 1,
+      page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 20,
     });
   }

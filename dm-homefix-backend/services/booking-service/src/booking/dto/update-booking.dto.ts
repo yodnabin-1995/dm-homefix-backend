@@ -2,16 +2,26 @@ import { IsString, IsDateString, MaxLength, IsOptional, IsArray } from 'class-va
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateBookingDto {
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500)
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
   problemDescription?: string;
 
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(255)
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
   location?: string;
 
-  @ApiPropertyOptional() @IsOptional() @IsDateString()
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
   preferredSchedule?: string;
 
   @ApiPropertyOptional({ description: 'Replace image URLs array' })
-  @IsOptional() @IsArray() @IsString({ each: true })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
   imageUrls?: string[];
 }

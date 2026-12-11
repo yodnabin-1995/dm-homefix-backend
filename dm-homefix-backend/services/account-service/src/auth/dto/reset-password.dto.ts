@@ -2,12 +2,16 @@ import { IsString, IsUUID, MinLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class ResetPasswordDto {
-  @ApiProperty() @IsUUID()
+  @ApiProperty()
+  @IsUUID()
   accountId: string;
 
-  @ApiProperty() @IsString()
+  @ApiProperty()
+  @IsString()
   otp: string;
 
-  @ApiProperty({ minLength: 8 }) @IsString() @MinLength(8)
+  @ApiProperty({ minLength: 8 })
+  @IsString()
+  @MinLength(8)
   newPassword: string;
 }

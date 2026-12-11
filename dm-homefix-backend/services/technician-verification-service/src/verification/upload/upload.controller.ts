@@ -1,12 +1,18 @@
 import {
-  Controller, Post, Body, Req, Res,
-  UseInterceptors, UploadedFile, ParseUUIDPipe, BadRequestException,
-  Param, UseGuards,
+  Controller,
+  Post,
+  Body,
+  Req,
+  UseInterceptors,
+  UploadedFile,
+  ParseUUIDPipe,
+  BadRequestException,
+  Param,
+  UseGuards,
 } from '@nestjs/common';
-import { Response } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { StorageService, STORAGE_BUCKETS } from '../../storage/storage.service';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { RolesGuard } from '../guards/roles.guard';
@@ -48,7 +54,13 @@ export class UploadController {
       throw new BadRequestException('Only JPEG, PNG, WebP and PDF files are allowed');
     const ext = file.originalname.split('.').pop() ?? 'bin';
     const objectKey = `${req.user.sub}/${applicationId}/${uuidv4()}.${ext}`;
-    await this.storage.uploadFile(STORAGE_BUCKETS.VERIFICATION_DOCS, objectKey, file.buffer, file.mimetype, { uploadedBy: req.user.sub, applicationId });
+    await this.storage.uploadFile(
+      STORAGE_BUCKETS.VERIFICATION_DOCS,
+      objectKey,
+      file.buffer,
+      file.mimetype,
+      { uploadedBy: req.user.sub, applicationId },
+    );
     return { objectKey, url: objectKey };
   }
 
@@ -67,8 +79,18 @@ export class UploadController {
       throw new BadRequestException('Only JPEG, PNG, WebP and PDF files are allowed');
     const ext = file.originalname.split('.').pop() ?? 'bin';
     const objectKey = `${req.user.sub}/pending/${uuidv4()}.${ext}`;
-    await this.storage.uploadFile(STORAGE_BUCKETS.VERIFICATION_DOCS, objectKey, file.buffer, file.mimetype, { uploadedBy: req.user.sub });
-    const url = await this.storage.getPresignedUrl(STORAGE_BUCKETS.VERIFICATION_DOCS, objectKey, 86400);
+    await this.storage.uploadFile(
+      STORAGE_BUCKETS.VERIFICATION_DOCS,
+      objectKey,
+      file.buffer,
+      file.mimetype,
+      { uploadedBy: req.user.sub },
+    );
+    const url = await this.storage.getPresignedUrl(
+      STORAGE_BUCKETS.VERIFICATION_DOCS,
+      objectKey,
+      86400,
+    );
     return { objectKey, url };
   }
 
@@ -78,7 +100,11 @@ export class UploadController {
   @ApiOperation({ summary: 'Get a pre-signed URL to view a verification document' })
   @ApiBody({ type: PresignDto })
   async presign(@Body() body: PresignDto) {
-    const url = await this.storage.getPresignedUrl(STORAGE_BUCKETS.VERIFICATION_DOCS, body.objectKey, 3600);
+    const url = await this.storage.getPresignedUrl(
+      STORAGE_BUCKETS.VERIFICATION_DOCS,
+      body.objectKey,
+      3600,
+    );
     return { url, expiresInSeconds: 3600 };
   }
 }

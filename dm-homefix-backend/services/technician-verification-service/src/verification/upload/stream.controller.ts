@@ -18,11 +18,13 @@ export class StreamController {
   ) {}
 
   @Get('stream')
-  @ApiOperation({ summary: 'Stream a verification document (JWT via query param for browser tabs)' })
-  @ApiQuery({ name: 'key',   required: true,  description: 'MinIO object key' })
-  @ApiQuery({ name: 'token', required: true,  description: 'JWT access token' })
+  @ApiOperation({
+    summary: 'Stream a verification document (JWT via query param for browser tabs)',
+  })
+  @ApiQuery({ name: 'key', required: true, description: 'MinIO object key' })
+  @ApiQuery({ name: 'token', required: true, description: 'JWT access token' })
   async stream(
-    @Query('key')   objectKey: string,
+    @Query('key') objectKey: string,
     @Query('token') token: string,
     @Res() res: Response,
   ) {
@@ -52,13 +54,16 @@ export class StreamController {
       );
       const ext = objectKey.split('.').pop()?.toLowerCase() ?? 'bin';
       const mimeMap: Record<string, string> = {
-        png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-        webp: 'image/webp', pdf: 'application/pdf',
+        png: 'image/png',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        webp: 'image/webp',
+        pdf: 'application/pdf',
       };
       res.setHeader('Content-Type', mimeMap[ext] ?? 'application/octet-stream');
       res.setHeader('Content-Disposition', `inline; filename="${objectKey.split('/').pop()}"`);
       res.setHeader('Cache-Control', 'private, max-age=300');
-      (stream as any).pipe(res);
+      (stream as NodeJS.ReadableStream).pipe(res);
     } catch {
       res.status(404).json({ message: 'Document not found' });
     }

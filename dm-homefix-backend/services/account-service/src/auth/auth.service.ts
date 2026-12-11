@@ -17,7 +17,8 @@ import { v4 as uuidv4 } from 'uuid';
 // Plain-string enum values matching schema.prisma — no @prisma/client import needed
 // (prisma generate is required for @prisma/client enum types, not for string values)
 type AccountRole = 'CUSTOMER' | 'TECHNICIAN' | 'ADMIN';
-type AccountStatus = 'PENDING_VERIFICATION' | 'PENDING_ADMIN_REVIEW' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
+type AccountStatus =
+  'PENDING_VERIFICATION' | 'PENDING_ADMIN_REVIEW' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
 
 type AccountFromDb = { id: string; role: AccountRole | string; email?: string | null };
 
@@ -146,9 +147,10 @@ export class AuthService {
     });
 
     return {
-      message: account.role === 'TECHNICIAN'
-        ? 'Contact verified. Please submit your verification documents for admin review.'
-        : 'Contact verified successfully',
+      message:
+        account.role === 'TECHNICIAN'
+          ? 'Contact verified. Please submit your verification documents for admin review.'
+          : 'Contact verified successfully',
       requiresVerification: account.role === 'TECHNICIAN',
     };
   }

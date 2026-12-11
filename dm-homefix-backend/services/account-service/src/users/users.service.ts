@@ -8,50 +8,116 @@ import { ReviewClient } from './review.client';
 
 /** All fields that can be written via PATCH /profile */
 const UPDATABLE_FIELDS = [
-  'firstName','lastName','phone','tagline','preferredLanguage',
-  'serviceLocation','specialization','secondarySkills','yearsOfExperience',
-  'hourlyRate','availability','serviceRadius','bio','whyChooseMe',
-  'languages','portfolioUrls','previousEmployer',
-  'facebookUrl','linkedinUrl','telegramHandle',
+  'firstName',
+  'lastName',
+  'phone',
+  'tagline',
+  'preferredLanguage',
+  'serviceLocation',
+  'specialization',
+  'secondarySkills',
+  'yearsOfExperience',
+  'hourlyRate',
+  'availability',
+  'serviceRadius',
+  'bio',
+  'whyChooseMe',
+  'languages',
+  'portfolioUrls',
+  'previousEmployer',
+  'facebookUrl',
+  'linkedinUrl',
+  'telegramHandle',
 ] as const;
 
 /** Fields returned to the authenticated user (self) */
 const PROFILE_SELECT = {
-  id: true, email: true, phone: true, firstName: true, lastName: true,
-  role: true, status: true, preferredLanguage: true,
-  avatarUrl: true, tagline: true,
-  specialization: true, secondarySkills: true, yearsOfExperience: true,
-  hourlyRate: true, availability: true, serviceLocation: true, serviceRadius: true,
-  bio: true, whyChooseMe: true, languages: true,
-  portfolioUrls: true, previousEmployer: true,
-  facebookUrl: true, linkedinUrl: true, telegramHandle: true,
-  trustScore: true, avgRating: true, totalJobs: true,
-  isEmailVerified: true, isPhoneVerified: true,
-  createdAt: true, updatedAt: true,
+  id: true,
+  email: true,
+  phone: true,
+  firstName: true,
+  lastName: true,
+  role: true,
+  status: true,
+  preferredLanguage: true,
+  avatarUrl: true,
+  tagline: true,
+  specialization: true,
+  secondarySkills: true,
+  yearsOfExperience: true,
+  hourlyRate: true,
+  availability: true,
+  serviceLocation: true,
+  serviceRadius: true,
+  bio: true,
+  whyChooseMe: true,
+  languages: true,
+  portfolioUrls: true,
+  previousEmployer: true,
+  facebookUrl: true,
+  linkedinUrl: true,
+  telegramHandle: true,
+  trustScore: true,
+  avgRating: true,
+  totalJobs: true,
+  isEmailVerified: true,
+  isPhoneVerified: true,
+  createdAt: true,
+  updatedAt: true,
 };
 
 /** Fields returned on the public technician profile (no sensitive data) */
 const PUBLIC_TECH_SELECT = {
-  id: true, firstName: true, lastName: true, avatarUrl: true, tagline: true,
-  specialization: true, secondarySkills: true, yearsOfExperience: true,
-  hourlyRate: true, availability: true, serviceLocation: true, serviceRadius: true,
-  bio: true, whyChooseMe: true, languages: true,
-  portfolioUrls: true, previousEmployer: true,
-  facebookUrl: true, linkedinUrl: true, telegramHandle: true,
-  trustScore: true, avgRating: true, totalJobs: true,
-  status: true, createdAt: true,
+  id: true,
+  firstName: true,
+  lastName: true,
+  avatarUrl: true,
+  tagline: true,
+  specialization: true,
+  secondarySkills: true,
+  yearsOfExperience: true,
+  hourlyRate: true,
+  availability: true,
+  serviceLocation: true,
+  serviceRadius: true,
+  bio: true,
+  whyChooseMe: true,
+  languages: true,
+  portfolioUrls: true,
+  previousEmployer: true,
+  facebookUrl: true,
+  linkedinUrl: true,
+  telegramHandle: true,
+  trustScore: true,
+  avgRating: true,
+  totalJobs: true,
+  status: true,
+  createdAt: true,
   // phone visible on public profile (customers need to call)
   phone: true,
 };
 
 /** Fields returned in admin user list */
 const ADMIN_LIST_SELECT = {
-  id: true, email: true, phone: true, firstName: true, lastName: true,
-  role: true, status: true, avatarUrl: true, tagline: true,
-  specialization: true, yearsOfExperience: true, hourlyRate: true,
-  availability: true, serviceLocation: true,
-  trustScore: true, avgRating: true, totalJobs: true,
-  createdAt: true, updatedAt: true,
+  id: true,
+  email: true,
+  phone: true,
+  firstName: true,
+  lastName: true,
+  role: true,
+  status: true,
+  avatarUrl: true,
+  tagline: true,
+  specialization: true,
+  yearsOfExperience: true,
+  hourlyRate: true,
+  availability: true,
+  serviceLocation: true,
+  trustScore: true,
+  avgRating: true,
+  totalJobs: true,
+  createdAt: true,
+  updatedAt: true,
 };
 
 @Injectable()
@@ -78,8 +144,7 @@ export class UsersService {
   }
 
   async updateProfile(id: string, dto: UpdateProfileDto) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const data: any = { updatedAt: new Date() };
+    const data: Record<string, unknown> = { updatedAt: new Date() };
 
     // Copy every updatable field that was provided
     for (const field of UPDATABLE_FIELDS) {
@@ -137,23 +202,27 @@ export class UsersService {
       where: {
         role: 'TECHNICIAN',
         status: 'ACTIVE',
-        ...(search ? {
-          OR: [
-            { firstName: { contains: search, mode: 'insensitive' } },
-            { lastName:  { contains: search, mode: 'insensitive' } },
-            { tagline:   { contains: search, mode: 'insensitive' } },
-          ],
-        } : {}),
-        ...(specialization ? {
-          specialization: { contains: specialization, mode: 'insensitive' },
-        } : {}),
+        ...(search
+          ? {
+              OR: [
+                { firstName: { contains: search, mode: 'insensitive' } },
+                { lastName: { contains: search, mode: 'insensitive' } },
+                { tagline: { contains: search, mode: 'insensitive' } },
+              ],
+            }
+          : {}),
+        ...(specialization
+          ? {
+              specialization: { contains: specialization, mode: 'insensitive' },
+            }
+          : {}),
       },
       select: PUBLIC_TECH_SELECT,
       orderBy: { trustScore: 'desc' },
     });
     // Enrich all with live job counts and ratings in parallel
     return Promise.all(
-      techs.map(async (t: any) => {
+      techs.map(async (t: { id: string; [key: string]: unknown }) => {
         const [totalJobs, reviewStats] = await Promise.all([
           this.jobClient.getCompletedJobCount(t.id),
           this.reviewClient.getStats(t.id),
@@ -173,11 +242,16 @@ export class UsersService {
   }
 
   /** Delegates to TrustScoreEngine — kept for backward compatibility with tv-service HTTP call */
-  async updateTrustScore(technicianId: string, _avgRating: number, _totalJobs: number, _isVerified: boolean) {
+  async updateTrustScore(
+    technicianId: string,
+    _avgRating: number,
+    _totalJobs: number,
+    _isVerified: boolean,
+  ) {
     // Grant the verification component (25 pts) and trigger a full recalculation
     await this.prisma.account.updateMany({
       where: { id: technicianId },
-      data:  { techScoreVerification: 25 },
+      data: { techScoreVerification: 25 },
     });
     // The TrustScoreEngine also subscribes to technician_verification.approved via RabbitMQ
     // so this HTTP path is a synchronous fallback for the tv-service call

@@ -20,6 +20,13 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     }),
   ],
   controllers: [QuoteController],
-  providers: [QuoteService, NotificationClient, BookingClient, AccountClient, JobClient, JwtStrategy],
+  providers: [
+    QuoteService,
+    NotificationClient,
+    BookingClient,
+    AccountClient,
+    JobClient,
+    JwtStrategy,
+  ],
 })
 export class QuoteModule {}
