@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MetricsModule } from '@app/observability';
 import { ConfigModule } from '@nestjs/config';
 import * as Joi from 'joi';
 import { PrismaModule } from './prisma/prisma.module';
@@ -29,6 +30,7 @@ import { EventPublisherModule } from '@app/contracts/rabbitmq/event-publisher.mo
     PrismaModule,
     BookingModule,
     MatchingModule,
+    MetricsModule,
     HealthModule,
   ],
 })

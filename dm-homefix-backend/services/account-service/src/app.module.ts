@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MetricsModule } from '@app/observability';
 import { ConfigModule } from '@nestjs/config';
 import * as Joi from 'joi';
 import { AuthModule } from './auth/auth.module';
@@ -33,6 +34,7 @@ import { TrustScoreModule } from './trust-score/trust-score.module';
     PrismaModule,
     AuthModule,
     UsersModule,
+    MetricsModule,
     HealthModule,
     TrustScoreModule,
   ],

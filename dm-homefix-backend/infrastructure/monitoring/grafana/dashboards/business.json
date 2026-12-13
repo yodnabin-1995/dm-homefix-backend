@@ -1,0 +1,65 @@
+{
+  "title": "DM HomeFix — Business Metrics",
+  "uid": "dmhomefix-business",
+  "tags": ["dm-homefix", "business"],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "refresh": "1m",
+  "time": { "from": "now-24h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Total Bookings Created",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "options": { "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"blue","value":0}] } } },
+      "targets": [{ "expr": "dmhomefix_bookings_created_total", "legendFormat": "Total" }]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Jobs Completed Today",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "options": { "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0}] } } },
+      "targets": [{ "expr": "increase(dmhomefix_jobs_completed_total[24h])", "legendFormat": "Today" }]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Active Bookings",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "options": { "colorMode": "background", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"blue","value":0}] } } },
+      "targets": [{ "expr": "dmhomefix_active_bookings", "legendFormat": "Active" }]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Payments Processed",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "options": { "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "unit": "currencyETB", "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0}] } } },
+      "targets": [{ "expr": "dmhomefix_payments_total_amount", "legendFormat": "ETB" }]
+    },
+    {
+      "id": 5, "type": "stat", "title": "Registered Users",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "options": { "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"purple","value":0}] } } },
+      "targets": [{ "expr": "dmhomefix_users_registered_total", "legendFormat": "Users" }]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Bookings Created Over Time",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "targets": [{ "expr": "rate(dmhomefix_bookings_created_total[1h])", "legendFormat": "bookings/hr" }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Job Status Distribution",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [{ "expr": "dmhomefix_jobs_by_status", "legendFormat": "{{status}}" }]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Auth Events (Logins / Registrations / Failures)",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 12 },
+      "targets": [
+        { "expr": "rate(dmhomefix_auth_logins_total[5m])", "legendFormat": "logins/s" },
+        { "expr": "rate(dmhomefix_auth_registrations_total[5m])", "legendFormat": "registrations/s" },
+        { "expr": "rate(dmhomefix_auth_failures_total[5m])", "legendFormat": "failures/s" }
+      ]
+    }
+  ]
+}

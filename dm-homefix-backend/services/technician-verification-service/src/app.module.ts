@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MetricsModule } from '@app/observability';
 import { ConfigModule } from '@nestjs/config';
 import * as Joi from 'joi';
 import { PrismaModule } from './prisma/prisma.module';
@@ -26,6 +27,7 @@ import { StorageModule } from './storage/storage.module';
     }),
     PrismaModule,
     VerificationModule,
+    MetricsModule,
     HealthModule,
     StorageModule,
   ],

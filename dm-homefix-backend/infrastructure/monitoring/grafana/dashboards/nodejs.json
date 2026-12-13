@@ -1,0 +1,66 @@
+{
+  "title": "DM HomeFix — Node.js Runtime",
+  "uid": "dmhomefix-nodejs",
+  "tags": ["dm-homefix", "nodejs"],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "templating": {
+    "list": [{
+      "name": "service",
+      "type": "query",
+      "query": "label_values(nodejs_heap_size_used_bytes, job)",
+      "refresh": 2,
+      "includeAll": true,
+      "multi": true,
+      "label": "Service"
+    }]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Heap Used (MB)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "decmbytes" } },
+      "targets": [{
+        "expr": "nodejs_heap_size_used_bytes{job=~'$service'} / 1024 / 1024",
+        "legendFormat": "{{job}}"
+      }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Event Loop Lag (ms)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "targets": [{
+        "expr": "nodejs_eventloop_lag_seconds{job=~'$service'} * 1000",
+        "legendFormat": "{{job}}"
+      }]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Active Handles",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [{
+        "expr": "nodejs_active_handles_total{job=~'$service'}",
+        "legendFormat": "{{job}}"
+      }]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "GC Duration (ms)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "targets": [{
+        "expr": "rate(nodejs_gc_duration_seconds_sum{job=~'$service'}[5m]) * 1000",
+        "legendFormat": "{{job}} {{kind}}"
+      }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "CPU Usage",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "fieldConfig": { "defaults": { "unit": "percentunit" } },
+      "targets": [{
+        "expr": "rate(process_cpu_seconds_total{job=~'$service'}[1m])",
+        "legendFormat": "{{job}}"
+      }]
+    }
+  ]
+}

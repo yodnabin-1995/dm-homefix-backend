@@ -1,0 +1,63 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    project: 'dm-homefix'
+    env: 'development'
+
+scrape_configs:
+  # ── NestJS Microservices ───────────────────────────────────────────────────
+  - job_name: 'account-service'
+    static_configs:
+      - targets: ['account-service:3001']
+    metrics_path: /api/v1/metrics
+
+  - job_name: 'technician-verification-service'
+    static_configs:
+      - targets: ['technician-verification-service:3002']
+    metrics_path: /api/v1/metrics
+
+  - job_name: 'service-catalog-service'
+    static_configs:
+      - targets: ['service-catalog-service:3003']
+    metrics_path: /api/v1/metrics
+
+  - job_name: 'booking-service'
+    static_configs:
+      - targets: ['booking-service:3004']
+    metrics_path: /api/v1/metrics
+
+  - job_name: 'pricing-quote-service'
+    static_configs:
+      - targets: ['pricing-quote-service:3005']
+    metrics_path: /api/v1/metrics
+
+  - job_name: 'job-management-service'
+    static_configs:
+      - targets: ['job-management-service:3006']
+    metrics_path: /api/v1/metrics
+
+  - job_name: 'payment-service'
+    static_configs:
+      - targets: ['payment-service:3007']
+    metrics_path: /api/v1/metrics
+
+  - job_name: 'review-complaint-service'
+    static_configs:
+      - targets: ['review-complaint-service:3008']
+    metrics_path: /api/v1/metrics
+
+  - job_name: 'notification-service'
+    static_configs:
+      - targets: ['notification-service:3009']
+    metrics_path: /api/v1/metrics
+
+  - job_name: 'api-gateway'
+    static_configs:
+      - targets: ['api-gateway:3000']
+    metrics_path: /api/v1/metrics
+
+  # ── Infrastructure ─────────────────────────────────────────────────────────
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
