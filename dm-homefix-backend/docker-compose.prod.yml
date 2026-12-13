@@ -45,3 +45,21 @@ services:
   notification-service:
     image: ${IMAGE_PREFIX:-ghcr.io/yodnabin-1995/dm-homefix}-notification-service:${IMAGE_TAG:-latest}
     build: !reset null
+
+  nginx:
+    image: ${IMAGE_PREFIX:-ghcr.io/yodnabin-1995/dm-homefix}-nginx:${IMAGE_TAG:-latest}
+    build:
+      context: ./infrastructure/nginx
+      dockerfile: Dockerfile
+    ports:
+      - '80:80'
+    volumes:
+      - frontend_dist:/usr/share/nginx/html:ro
+      - admin_dist:/usr/share/nginx/admin:ro
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+
+volumes:
+  frontend_dist:
+  admin_dist:
