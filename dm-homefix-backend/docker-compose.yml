@@ -365,24 +365,6 @@
       - review-complaint-service
       - notification-service
 
-  nginx:
-    image: nginx:1.25-alpine
-    container_name: dmhomefix-nginx
-    restart: unless-stopped
-    ports:
-      - '80:80'
-    volumes:
-      - ./infrastructure/nginx/nginx.dev.conf:/etc/nginx/nginx.conf:ro
-    extra_hosts:
-      - 'host.docker.internal:host-gateway'
-    depends_on:
-      - api-gateway
-    healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost/nginx-health']
-      interval: 10s
-      timeout: 5s
-      retries: 3
-
   # ─────────────────────────────────────────────────────────────────────────────
   # NGINX — single entry point on port 80
   # In dev mode proxies to Vite dev servers on the host (port 5173 / 5174).
