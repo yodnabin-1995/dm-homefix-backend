@@ -385,7 +385,7 @@
     depends_on:
       - api-gateway
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost/nginx-health']
+      test: ['CMD-SHELL', 'curl -sf http://localhost/nginx-health || exit 1']
       interval: 10s
       timeout: 5s
       retries: 3
