@@ -18,5 +18,6 @@ RUN npm ci --omit=dev
 
 COPY --from=builder /app/dist/services/api-gateway ./dist/services/api-gateway
 
+COPY --from=builder /app/dist/services/api-gateway/libs ./dist/services/api-gateway/libs
 EXPOSE 3000
 CMD ["node", "dist/services/api-gateway/services/api-gateway/src/main"]
