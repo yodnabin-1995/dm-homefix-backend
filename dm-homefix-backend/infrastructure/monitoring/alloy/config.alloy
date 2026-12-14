@@ -38,7 +38,6 @@ loki.source.docker "containers" {
   host          = "unix:///var/run/docker.sock"
   targets       = discovery.relabel.containers.output
   forward_to    = [loki.process.json_logs.receiver]
-  relabeling_rules = discovery.relabel.containers.rules
 }
 
 // ── Process / parse JSON logs from NestJS ────────────────────────────────────

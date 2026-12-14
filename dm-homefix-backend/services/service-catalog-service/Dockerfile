@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 FROM node:20-alpine AS builder
 WORKDIR /app
 
@@ -33,4 +32,4 @@ COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/services/service-catalog-service/prisma ./prisma
 
 EXPOSE 3003
-CMD ["node", "dist/services/service-catalog-service/main"]
+CMD ["node", "dist/services/service-catalog-service/services/service-catalog-service/src/main"]
