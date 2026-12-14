@@ -25,19 +25,12 @@ type AccountFromDb = { id: string; role: AccountRole | string; email?: string | 
 
 @Injectable()
 export class AuthService {
-  private loginCounter!: Counter<string>;
-  private failureCounter!: Counter<string>;
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
     private config: ConfigService,
     private otpService: OtpService,
-  ) {
-    this.loginCounter = register.getSingleMetric('dmhomefix_auth_logins_total') as Counter<string>;
-    this.failureCounter = register.getSingleMetric(
-      'dmhomefix_auth_failures_total',
-    ) as Counter<string>;
-  }
+  ) {}
 
   async register(dto: RegisterDto) {
     if (dto.email) {
@@ -131,7 +124,7 @@ export class AuthService {
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },
     });
-    this.loginCounter.inc();
+    (register.getSingleMetric('dmhomefix_auth_logins_total') as Counter<string>)?.inc();
 
     return { accessToken, refreshToken };
   }

@@ -30,9 +30,14 @@
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-dmhomefix}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-dmhomefix_dev}
+    # Enable Prometheus metrics plugin (exposes :15692/metrics)
+    command: >
+      sh -c "rabbitmq-plugins enable rabbitmq_prometheus &&
+             docker-entrypoint.sh rabbitmq-server"
     ports:
       - '5672:5672'    # AMQP
       - '15672:15672'  # Management UI  →  http://localhost:15672
+      - '15692:15692'  # Prometheus metrics
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
@@ -378,6 +383,7 @@
     restart: unless-stopped
     ports:
       - '80:80'
+      - '8080:8080'   # stub_status for nginx-exporter
     volumes:
       - ./infrastructure/nginx/nginx.dev.conf:/etc/nginx/nginx.conf:ro
     extra_hosts:

@@ -41,8 +41,6 @@ export class BookingService {
   private readonly catalogUrl: string;
   private readonly internalKey: string;
   private readonly logger = new Logger(BookingService.name);
-  private bookingsCounter!: Counter<string>;
-  private activeBookingsGauge!: Gauge<string>;
 
   constructor(
     private prisma: PrismaService,
@@ -55,12 +53,6 @@ export class BookingService {
     this.paymentUrl = config.get('PAYMENT_SERVICE_URL', 'http://localhost:3007');
     this.catalogUrl = config.get('SERVICE_CATALOG_SERVICE_URL', 'http://localhost:3003');
     this.internalKey = config.get('INTERNAL_SERVICE_KEY', 'dm-homefix-internal');
-    this.bookingsCounter = register.getSingleMetric(
-      'dmhomefix_bookings_created_total',
-    ) as Counter<string>;
-    this.activeBookingsGauge = register.getSingleMetric(
-      'dmhomefix_active_bookings',
-    ) as Gauge<string>;
   }
 
   // ── Helper: fetch service category name ───────────────────────────────────
@@ -113,8 +105,8 @@ export class BookingService {
       },
     });
 
-    this.bookingsCounter.inc();
-    this.activeBookingsGauge.inc();
+    (register.getSingleMetric('dmhomefix_bookings_created_total') as Counter<string>)?.inc();
+    (register.getSingleMetric('dmhomefix_active_bookings') as Gauge<string>)?.inc();
     // Publish event (notification-service event-consumer handles notifications)
     this.events.publish({
       eventId: uuidv4(),

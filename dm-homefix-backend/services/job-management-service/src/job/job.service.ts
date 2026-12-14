@@ -31,16 +31,11 @@ const BOOKING_STATUS_MAP: Record<string, string> = {
 
 @Injectable()
 export class JobService {
-  private jobsCompletedCounter!: Counter<string>;
   constructor(
     private prisma: PrismaService,
     private bookingClient: BookingClient,
     private events: EventPublisher,
-  ) {
-    this.jobsCompletedCounter = register.getSingleMetric(
-      'dmhomefix_jobs_completed_total',
-    ) as Counter<string>;
-  }
+  ) {}
 
   async createJob(dto: CreateJobDto) {
     return this.prisma.job.create({
@@ -78,10 +73,7 @@ export class JobService {
     });
 
     if (dto.status === 'COMPLETED') {
-      this.jobsCompletedCounter.inc();
-    }
-    if (dto.status === 'COMPLETED') {
-      this.jobsCompletedCounter.inc();
+      (register.getSingleMetric('dmhomefix_jobs_completed_total') as Counter<string>)?.inc();
     }
     await this.prisma.jobStatusHistory.create({
       data: {

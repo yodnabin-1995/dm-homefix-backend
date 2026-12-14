@@ -1,0 +1,137 @@
+{
+  "title": "DM HomeFix — Infrastructure",
+  "uid": "dmhomefix-infra",
+  "tags": ["dm-homefix", "infrastructure"],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    { "id": 1, "type": "row", "title": "PostgreSQL", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "collapsed": false },
+    {
+      "id": 2, "type": "stat", "title": "DB Connections",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "options": { "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":80},{"color":"red","value":100}] } } },
+      "targets": [{ "expr": "pg_stat_activity_count{datname!~'template.*|postgres'}", "legendFormat": "{{datname}}" }]
+    },
+    {
+      "id": 3, "type": "stat", "title": "DB Size (MB)",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "options": { "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "unit": "decmbytes", "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":500},{"color":"red","value":2000}] } } },
+      "targets": [{ "expr": "pg_database_size_bytes{datname!~'template.*|postgres'} / 1024 / 1024", "legendFormat": "{{datname}}" }]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Cache Hit Rate",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "thresholds": { "mode": "absolute", "steps": [{"color":"red","value":0},{"color":"yellow","value":0.9},{"color":"green","value":0.99}] } } },
+      "targets": [{ "expr": "sum(pg_stat_database_blks_hit) / (sum(pg_stat_database_blks_hit) + sum(pg_stat_database_blks_read))", "legendFormat": "cache hit %" }]
+    },
+    {
+      "id": 5, "type": "stat", "title": "Deadlocks",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"red","value":1}] } } },
+      "targets": [{ "expr": "sum(increase(pg_stat_database_deadlocks[1h]))", "legendFormat": "deadlocks/h" }]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Active DB Connections per Database",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "targets": [{ "expr": "pg_stat_activity_count{datname!~'template.*|postgres'}", "legendFormat": "{{datname}}" }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Transaction Rate (commits/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "fieldConfig": { "defaults": { "unit": "ops" } },
+      "targets": [
+        { "expr": "rate(pg_stat_database_xact_commit{datname!~'template.*|postgres'}[1m])", "legendFormat": "{{datname}} commits" },
+        { "expr": "rate(pg_stat_database_xact_rollback{datname!~'template.*|postgres'}[1m])", "legendFormat": "{{datname}} rollbacks" }
+      ]
+    },
+
+    { "id": 8, "type": "row", "title": "RabbitMQ", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 13 }, "collapsed": false },
+    {
+      "id": 9, "type": "stat", "title": "Total Queues",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 14 },
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"blue","value":0}] } } },
+      "targets": [{ "expr": "rabbitmq_queues", "legendFormat": "queues" }]
+    },
+    {
+      "id": 10, "type": "stat", "title": "Messages Ready",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 14 },
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":100},{"color":"red","value":1000}] } } },
+      "targets": [{ "expr": "sum(rabbitmq_queue_messages_ready)", "legendFormat": "ready" }]
+    },
+    {
+      "id": 11, "type": "stat", "title": "Messages Unacked",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 14 },
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":50},{"color":"red","value":200}] } } },
+      "targets": [{ "expr": "sum(rabbitmq_queue_messages_unacked)", "legendFormat": "unacked" }]
+    },
+    {
+      "id": 12, "type": "stat", "title": "Consumers",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 14 },
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"blue","value":0}] } } },
+      "targets": [{ "expr": "sum(rabbitmq_queue_consumers)", "legendFormat": "consumers" }]
+    },
+    {
+      "id": 13, "type": "timeseries", "title": "Message Publish/Deliver Rate",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 18 },
+      "fieldConfig": { "defaults": { "unit": "msgps" } },
+      "targets": [
+        { "expr": "rate(rabbitmq_channel_messages_published_total[1m])", "legendFormat": "published/s" },
+        { "expr": "rate(rabbitmq_channel_messages_delivered_total[1m])", "legendFormat": "delivered/s" }
+      ]
+    },
+    {
+      "id": 14, "type": "timeseries", "title": "Queue Depth per Queue",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 18 },
+      "targets": [{ "expr": "rabbitmq_queue_messages{queue!~'.*-idle'}", "legendFormat": "{{queue}}" }]
+    },
+
+    { "id": 15, "type": "row", "title": "Nginx", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 26 }, "collapsed": false },
+    {
+      "id": 16, "type": "stat", "title": "Active Connections",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 27 },
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":500},{"color":"red","value":1000}] } } },
+      "targets": [{ "expr": "nginx_connections_active", "legendFormat": "active" }]
+    },
+    {
+      "id": 17, "type": "stat", "title": "Requests / sec",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 27 },
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "unit": "reqps", "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0}] } } },
+      "targets": [{ "expr": "rate(nginx_http_requests_total[1m])", "legendFormat": "req/s" }]
+    },
+    {
+      "id": 18, "type": "stat", "title": "Waiting Connections",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 27 },
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":100}] } } },
+      "targets": [{ "expr": "nginx_connections_waiting", "legendFormat": "waiting" }]
+    },
+    {
+      "id": 19, "type": "timeseries", "title": "Nginx Connection States",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 31 },
+      "targets": [
+        { "expr": "nginx_connections_active", "legendFormat": "active" },
+        { "expr": "nginx_connections_reading", "legendFormat": "reading" },
+        { "expr": "nginx_connections_writing", "legendFormat": "writing" },
+        { "expr": "nginx_connections_waiting", "legendFormat": "waiting" }
+      ]
+    },
+    {
+      "id": 20, "type": "timeseries", "title": "Nginx Request Rate",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 31 },
+      "fieldConfig": { "defaults": { "unit": "reqps" } },
+      "targets": [{ "expr": "rate(nginx_http_requests_total[1m])", "legendFormat": "requests/s" }]
+    }
+  ]
+}

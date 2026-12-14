@@ -125,3 +125,64 @@ groups:
         annotations:
           summary: "No bookings created in 1 hour (business hours)"
           description: "Zero bookings created in the past hour during business hours — check booking service."
+
+  # ── Infrastructure Alerts ──────────────────────────────────────────────────
+  - name: infrastructure
+    interval: 60s
+    rules:
+      - alert: PostgreSQLDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL is DOWN"
+          description: "PostgreSQL exporter cannot reach the database."
+
+      - alert: PostgreSQLHighConnections
+        expr: >
+          sum(pg_stat_activity_count) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PostgreSQL high connection count ({{ $value }})"
+          description: "More than 80 active connections to PostgreSQL."
+
+      - alert: RabbitMQHighQueueDepth
+        expr: sum(rabbitmq_queue_messages) > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RabbitMQ queue depth is high ({{ $value }} messages)"
+          description: "More than 1000 messages queued in RabbitMQ for 5+ minutes — consumers may be lagging."
+
+      - alert: RabbitMQNoConsumers
+        expr: >
+          sum(rabbitmq_queue_messages{queue=~".*trust-score.*|.*notification.*"}) > 10
+          and sum(rabbitmq_queue_consumers{queue=~".*trust-score.*|.*notification.*"}) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "RabbitMQ queue has messages but no consumers"
+          description: "Messages are accumulating with no active consumers — service may be down."
+
+      - alert: NginxDown
+        expr: nginx_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nginx is DOWN"
+          description: "Nginx exporter cannot reach nginx — the main entry point is unavailable."
+
+      - alert: NginxHighConnections
+        expr: nginx_connections_active > 500
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Nginx high active connections ({{ $value }})"
+          description: "More than 500 active connections on Nginx for 5+ minutes."

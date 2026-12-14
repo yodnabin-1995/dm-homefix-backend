@@ -11,21 +11,13 @@ import { register, Counter } from 'prom-client';
 
 @Injectable()
 export class PaymentService {
-  private paymentsCounter!: Counter<string>;
   constructor(
     private prisma: PrismaService,
     private adapter: MockPaymentAdapter,
     private notif: NotificationClient,
     private bookingClient: BookingClient,
     private events: EventPublisher,
-  ) {
-    this.paymentsCounter = register.getSingleMetric(
-      'dmhomefix_payments_total_amount',
-    ) as Counter<string>;
-    this.paymentsCounter = register.getSingleMetric(
-      'dmhomefix_payments_total_amount',
-    ) as Counter<string>;
-  }
+  ) {}
 
   async initiate(dto: InitiatePaymentDto) {
     const { providerRef } = await this.adapter.initiatePayment(
@@ -94,7 +86,7 @@ export class PaymentService {
       where: { id: payment.id },
       data: { status: 'SUCCESSFUL' },
     });
-    this.paymentsCounter.inc();
+    (register.getSingleMetric('dmhomefix_payments_total_amount') as Counter<string>)?.inc();
 
     // Notify customer
     if (booking.customerId) {

@@ -3,15 +3,15 @@
 #   docker compose -f infrastructure/monitoring/docker-compose.yml up -d
 #
 # Access:
-#   Grafana:    http://localhost:3100  (admin / dmhomefix_monitoring)
-#   Prometheus: http://localhost:9090
-#   Loki:       http://localhost:3200  (internal only)
+#   Grafana:      http://localhost:3100  (admin / dmhomefix_monitoring)
+#   Prometheus:   http://localhost:9090
+#   Alertmanager: http://localhost:9093
+#   Loki:         http://localhost:3200  (internal)
 
 networks:
   monitoring:
     name: dmhomefix-monitoring
     driver: bridge
-  # Attach to main app network so Prometheus can scrape services
   app:
     name: dm-homefix-backend_default
     external: true
@@ -23,9 +23,14 @@ volumes:
     name: dmhomefix-grafana-data
   loki_data:
     name: dmhomefix-loki-data
+  alertmanager_data:
+    name: dmhomefix-alertmanager-data
+  alert_logs:
+    name: dmhomefix-alert-logs
 
 services:
-  # ── Prometheus — metrics collection ──────────────────────────────────────────
+
+  # ── Prometheus ────────────────────────────────────────────────────────────
   prometheus:
     image: prom/prometheus:v2.51.0
     container_name: dmhomefix-prometheus
@@ -39,6 +44,7 @@ services:
       - '--web.console.templates=/etc/prometheus/consoles'
       - '--web.enable-lifecycle'
       - '--web.enable-admin-api'
+      - '--alertmanager.notification-queue-capacity=10000'
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -54,7 +60,7 @@ services:
       timeout: 5s
       retries: 3
 
-  # ── Grafana — dashboards & visualization ─────────────────────────────────────
+  # ── Grafana ───────────────────────────────────────────────────────────────
   grafana:
     image: grafana/grafana:10.4.2
     container_name: dmhomefix-grafana
@@ -64,7 +70,7 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: dmhomefix_monitoring
       GF_USERS_ALLOW_SIGN_UP: 'false'
       GF_SERVER_ROOT_URL: http://localhost:3100
-      GF_INSTALL_PLUGINS: grafana-clock-panel,grafana-simple-json-datasource
+      GF_INSTALL_PLUGINS: grafana-clock-panel
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
       GF_LOG_LEVEL: warn
     volumes:
@@ -84,7 +90,7 @@ services:
       timeout: 5s
       retries: 3
 
-  # ── Loki — log aggregation & storage ─────────────────────────────────────────
+  # ── Loki ──────────────────────────────────────────────────────────────────
   loki:
     image: grafana/loki:2.9.8
     container_name: dmhomefix-loki
@@ -103,7 +109,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── Alloy — log collector (Docker → Loki) ────────────────────────────────────
+  # ── Alloy — log collector ─────────────────────────────────────────────────
   alloy:
     image: grafana/alloy:v1.1.1
     container_name: dmhomefix-alloy
@@ -121,3 +127,87 @@ services:
     depends_on:
       loki:
         condition: service_healthy
+
+  # ── Alertmanager ──────────────────────────────────────────────────────────
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: dmhomefix-alertmanager
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+      - '--web.listen-address=:9093'
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    ports:
+      - '9093:9093'
+    networks:
+      - monitoring
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:9093/-/healthy']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ── Alert Webhook Logger ──────────────────────────────────────────────────
+  alert-webhook:
+    build:
+      context: ./alertmanager/webhook-logger
+      dockerfile: Dockerfile
+    container_name: dmhomefix-alert-webhook
+    restart: unless-stopped
+    volumes:
+      - alert_logs:/alerts
+    networks:
+      - monitoring
+    depends_on:
+      - alertmanager
+
+  # ── PostgreSQL Exporter ───────────────────────────────────────────────────
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: dmhomefix-postgres-exporter
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: >-
+        postgresql://${POSTGRES_USER:-dmhomefix}:${POSTGRES_PASSWORD:-dmhomefix_dev}@postgres:5432/postgres?sslmode=disable
+      PG_EXPORTER_EXTEND_QUERY_PATH: ''
+    ports:
+      - '9187:9187'
+    networks:
+      - monitoring
+      - app
+    depends_on:
+      - prometheus
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:9187/metrics']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ── RabbitMQ Exporter — uses built-in management plugin ──────────────────
+  # RabbitMQ already exposes Prometheus metrics via management plugin
+  # on port 15692 — no extra container needed.
+  # Prometheus scrapes rabbitmq:15692/metrics directly.
+  # (requires rabbitmq_prometheus plugin — enabled in main docker-compose)
+
+  # ── Nginx Exporter ────────────────────────────────────────────────────────
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.1.0
+    container_name: dmhomefix-nginx-exporter
+    restart: unless-stopped
+    command:
+      - '--nginx.scrape-uri=http://nginx:8080/nginx_status'
+    ports:
+      - '9113:9113'
+    networks:
+      - monitoring
+      - app
+    depends_on:
+      - prometheus
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:9113/metrics']
+      interval: 15s
+      timeout: 5s
+      retries: 3
