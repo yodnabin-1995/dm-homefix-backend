@@ -12,6 +12,7 @@ import { OtpService } from './otp/otp.service';
 import { RegisterDto } from './dto/register.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import * as argon2 from 'argon2';
+import { register, Counter } from 'prom-client';
 import { v4 as uuidv4 } from 'uuid';
 
 // Plain-string enum values matching schema.prisma — no @prisma/client import needed
@@ -24,12 +25,19 @@ type AccountFromDb = { id: string; role: AccountRole | string; email?: string | 
 
 @Injectable()
 export class AuthService {
+  private loginCounter!: Counter<string>;
+  private failureCounter!: Counter<string>;
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
     private config: ConfigService,
     private otpService: OtpService,
-  ) {}
+  ) {
+    this.loginCounter = register.getSingleMetric('dmhomefix_auth_logins_total') as Counter<string>;
+    this.failureCounter = register.getSingleMetric(
+      'dmhomefix_auth_failures_total',
+    ) as Counter<string>;
+  }
 
   async register(dto: RegisterDto) {
     if (dto.email) {
@@ -123,6 +131,7 @@ export class AuthService {
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },
     });
+    this.loginCounter.inc();
 
     return { accessToken, refreshToken };
   }

@@ -11,6 +11,7 @@ import { BookingClient } from './booking.client';
 import { EventPublisher } from '@app/contracts/rabbitmq/event-publisher.service';
 import { JOB_EVENTS } from '@app/contracts/events/job.events';
 import { v4 as uuidv4 } from 'uuid';
+import { register, Counter } from 'prom-client';
 
 const TRANSITIONS: Record<string, string[]> = {
   ASSIGNED: ['TECHNICIAN_EN_ROUTE', 'CANCELLED'],
@@ -30,11 +31,16 @@ const BOOKING_STATUS_MAP: Record<string, string> = {
 
 @Injectable()
 export class JobService {
+  private jobsCompletedCounter!: Counter<string>;
   constructor(
     private prisma: PrismaService,
     private bookingClient: BookingClient,
     private events: EventPublisher,
-  ) {}
+  ) {
+    this.jobsCompletedCounter = register.getSingleMetric(
+      'dmhomefix_jobs_completed_total',
+    ) as Counter<string>;
+  }
 
   async createJob(dto: CreateJobDto) {
     return this.prisma.job.create({
@@ -71,6 +77,12 @@ export class JobService {
       },
     });
 
+    if (dto.status === 'COMPLETED') {
+      this.jobsCompletedCounter.inc();
+    }
+    if (dto.status === 'COMPLETED') {
+      this.jobsCompletedCounter.inc();
+    }
     await this.prisma.jobStatusHistory.create({
       data: {
         id: uuidv4(),

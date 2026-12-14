@@ -10,100 +10,90 @@
     {
       "id": 1, "type": "stat", "title": "Services Up",
       "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
-      "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto" },
-      "fieldConfig": {
-        "defaults": {
-          "thresholds": { "mode": "absolute", "steps": [{"color":"red","value":0},{"color":"green","value":1}] },
-          "mappings": []
-        }
-      },
-      "targets": [{
-        "expr": "count(up{job=~'.*-service|api-gateway'} == 1)",
-        "legendFormat": "Up"
-      }]
+      "options": { "colorMode": "background", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"red","value":0},{"color":"orange","value":8},{"color":"green","value":10}] } } },
+      "targets": [{ "expr": "count(up{job!='prometheus'} == 1)", "legendFormat": "Up" }]
     },
     {
-      "id": 2, "type": "stat", "title": "Total HTTP Requests (1m)",
+      "id": 2, "type": "stat", "title": "Requests / sec",
       "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
       "options": { "colorMode": "background", "graphMode": "area" },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0}] }
-        }
-      },
-      "targets": [{
-        "expr": "sum(rate(http_requests_total[1m]))",
-        "legendFormat": "req/s"
-      }]
+      "fieldConfig": { "defaults": { "unit": "reqps", "decimals": 2, "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0}] } } },
+      "targets": [{ "expr": "sum(rate(http_requests_total[1m]))", "legendFormat": "req/s" }]
     },
     {
-      "id": 3, "type": "stat", "title": "Error Rate",
+      "id": 3, "type": "stat", "title": "Error Rate (5m)",
       "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
       "options": { "colorMode": "background", "graphMode": "area" },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":0.01},{"color":"red","value":0.05}] }
-        }
-      },
-      "targets": [{
-        "expr": "sum(rate(http_requests_total{status=~'5..'}[5m])) / sum(rate(http_requests_total[5m]))",
-        "legendFormat": "error rate"
-      }]
+      "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 2, "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":0.01},{"color":"red","value":0.05}] } } },
+      "targets": [{ "expr": "sum(rate(http_requests_total{status_code=~'5..'}[5m])) / sum(rate(http_requests_total[5m]))", "legendFormat": "error %" }]
     },
     {
       "id": 4, "type": "stat", "title": "Avg Response Time",
       "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
       "options": { "colorMode": "background", "graphMode": "area" },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ms",
-          "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":500},{"color":"red","value":2000}] }
-        }
-      },
-      "targets": [{
-        "expr": "sum(rate(http_request_duration_seconds_sum[5m])) / sum(rate(http_request_duration_seconds_count[5m])) * 1000",
-        "legendFormat": "avg ms"
-      }]
+      "fieldConfig": { "defaults": { "unit": "ms", "decimals": 0, "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":500},{"color":"red","value":2000}] } } },
+      "targets": [{ "expr": "sum(rate(http_request_duration_seconds_sum[5m])) / sum(rate(http_request_duration_seconds_count[5m])) * 1000", "legendFormat": "avg ms" }]
     },
     {
-      "id": 5, "type": "timeseries", "title": "HTTP Request Rate per Service",
+      "id": 5, "type": "stat", "title": "P95 Latency",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "options": { "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "unit": "ms", "decimals": 0, "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":1000},{"color":"red","value":3000}] } } },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) * 1000", "legendFormat": "p95 ms" }]
+    },
+    {
+      "id": 6, "type": "stat", "title": "Total 5xx Errors (1h)",
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "options": { "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{"color":"green","value":0},{"color":"yellow","value":1},{"color":"red","value":10}] } } },
+      "targets": [{ "expr": "sum(increase(http_requests_total{status_code=~'5..'}[1h]))", "legendFormat": "errors" }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Request Rate per Service (req/s)",
       "gridPos": { "h": 8, "w": 24, "x": 0, "y": 4 },
       "fieldConfig": { "defaults": { "unit": "reqps" } },
-      "options": { "tooltip": { "mode": "multi" } },
-      "targets": [{
-        "expr": "sum by (job) (rate(http_requests_total[1m]))",
-        "legendFormat": "{{job}}"
-      }]
+      "options": { "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [{ "expr": "sum by (job) (rate(http_requests_total[1m]))", "legendFormat": "{{job}}" }]
     },
     {
-      "id": 6, "type": "timeseries", "title": "P95 Response Time per Service (ms)",
+      "id": 8, "type": "timeseries", "title": "P50 / P95 / P99 Response Time (ms)",
       "gridPos": { "h": 8, "w": 24, "x": 0, "y": 12 },
       "fieldConfig": { "defaults": { "unit": "ms" } },
-      "targets": [{
-        "expr": "histogram_quantile(0.95, sum by (job, le) (rate(http_request_duration_seconds_bucket[5m]))) * 1000",
-        "legendFormat": "{{job}} p95"
-      }]
+      "options": { "tooltip": { "mode": "multi" } },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) * 1000", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) * 1000", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) * 1000", "legendFormat": "p99" }
+      ]
     },
     {
-      "id": 7, "type": "timeseries", "title": "5xx Errors per Service",
+      "id": 9, "type": "timeseries", "title": "5xx Error Rate per Service",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
-      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "fixed", "fixedColor": "red" } } },
-      "targets": [{
-        "expr": "sum by (job) (rate(http_requests_total{status=~'5..'}[5m]))",
-        "legendFormat": "{{job}}"
-      }]
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "lineWidth": 2 }, "color": { "mode": "palette-classic" } } },
+      "targets": [{ "expr": "sum by (job) (rate(http_requests_total{status_code=~'5..'}[5m]))", "legendFormat": "{{job}}" }]
     },
     {
-      "id": 8, "type": "table", "title": "Service Status",
+      "id": 10, "type": "timeseries", "title": "4xx Error Rate per Service",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
-      "targets": [{
-        "expr": "up{job=~'.*-service|api-gateway'}",
-        "legendFormat": "{{job}}",
-        "instant": true
-      }],
-      "transformations": [{ "id": "organize", "options": {} }]
+      "fieldConfig": { "defaults": { "unit": "reqps", "color": { "mode": "palette-classic" } } },
+      "targets": [{ "expr": "sum by (job) (rate(http_requests_total{status_code=~'4..'}[5m]))", "legendFormat": "{{job}}" }]
+    },
+    {
+      "id": 11, "type": "table", "title": "Service Health Status",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 28 },
+      "options": { "sortBy": [{ "displayName": "job", "desc": false }] },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Value" }, "properties": [{ "id": "mappings", "value": [{ "type": "value", "options": { "1": { "text": "UP", "color": "green" }, "0": { "text": "DOWN", "color": "red" } } }] }, { "id": "custom.width", "value": 80 }] }
+        ]
+      },
+      "targets": [{ "expr": "up{job!='prometheus'}", "legendFormat": "{{job}}", "instant": true }],
+      "transformations": [
+        { "id": "labelsToFields", "options": { "valueLabel": "job" } },
+        { "id": "organize", "options": { "renameByName": { "Value": "Status", "job": "Service" } } }
+      ]
     }
   ]
 }

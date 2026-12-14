@@ -7,16 +7,25 @@ import { BookingClient } from './booking.client';
 import { EventPublisher } from '@app/contracts/rabbitmq/event-publisher.service';
 import { PAYMENT_EVENTS, PaymentStatusChangedEvent } from '@app/contracts/events/payment.events';
 import { v4 as uuidv4 } from 'uuid';
+import { register, Counter } from 'prom-client';
 
 @Injectable()
 export class PaymentService {
+  private paymentsCounter!: Counter<string>;
   constructor(
     private prisma: PrismaService,
     private adapter: MockPaymentAdapter,
     private notif: NotificationClient,
     private bookingClient: BookingClient,
     private events: EventPublisher,
-  ) {}
+  ) {
+    this.paymentsCounter = register.getSingleMetric(
+      'dmhomefix_payments_total_amount',
+    ) as Counter<string>;
+    this.paymentsCounter = register.getSingleMetric(
+      'dmhomefix_payments_total_amount',
+    ) as Counter<string>;
+  }
 
   async initiate(dto: InitiatePaymentDto) {
     const { providerRef } = await this.adapter.initiatePayment(
@@ -85,6 +94,7 @@ export class PaymentService {
       where: { id: payment.id },
       data: { status: 'SUCCESSFUL' },
     });
+    this.paymentsCounter.inc();
 
     // Notify customer
     if (booking.customerId) {

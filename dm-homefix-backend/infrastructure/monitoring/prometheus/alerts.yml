@@ -1,0 +1,127 @@
+groups:
+  # ── Service Health ────────────────────────────────────────────────────────
+  - name: service_health
+    interval: 30s
+    rules:
+      - alert: ServiceDown
+        expr: up{job!="prometheus"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} is DOWN"
+          description: "{{ $labels.job }} has been unreachable for more than 1 minute."
+
+      - alert: MultipleServicesDown
+        expr: count(up{job!="prometheus"} == 0) > 2
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value }} services are DOWN"
+          description: "More than 2 DM HomeFix services are unreachable."
+
+  # ── HTTP Error Rate ───────────────────────────────────────────────────────
+  - name: http_errors
+    interval: 30s
+    rules:
+      - alert: HighErrorRate
+        expr: >
+          sum by (job) (rate(http_requests_total{status_code=~"5.."}[5m]))
+          /
+          sum by (job) (rate(http_requests_total[5m]))
+          > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate on {{ $labels.job }}"
+          description: "{{ $labels.job }} has >5% error rate ({{ $value | humanizePercentage }}) for 2+ minutes."
+
+      - alert: CriticalErrorRate
+        expr: >
+          sum by (job) (rate(http_requests_total{status_code=~"5.."}[5m]))
+          /
+          sum by (job) (rate(http_requests_total[5m]))
+          > 0.20
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CRITICAL error rate on {{ $labels.job }}"
+          description: "{{ $labels.job }} has >20% error rate ({{ $value | humanizePercentage }})."
+
+  # ── Latency ───────────────────────────────────────────────────────────────
+  - name: latency
+    interval: 30s
+    rules:
+      - alert: HighP95Latency
+        expr: >
+          histogram_quantile(0.95,
+            sum by (job, le) (rate(http_request_duration_seconds_bucket[5m]))
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High p95 latency on {{ $labels.job }}"
+          description: "{{ $labels.job }} p95 latency is {{ $value | humanizeDuration }} (>2s) for 5+ minutes."
+
+      - alert: CriticalP95Latency
+        expr: >
+          histogram_quantile(0.95,
+            sum by (job, le) (rate(http_request_duration_seconds_bucket[5m]))
+          ) > 5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CRITICAL latency on {{ $labels.job }}"
+          description: "{{ $labels.job }} p95 latency is {{ $value | humanizeDuration }} (>5s)."
+
+  # ── Node.js Runtime ───────────────────────────────────────────────────────
+  - name: nodejs_runtime
+    interval: 60s
+    rules:
+      - alert: HighHeapUsage
+        expr: >
+          nodejs_heap_size_used_bytes / nodejs_heap_size_total_bytes > 0.90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High heap usage on {{ $labels.job }}"
+          description: "{{ $labels.job }} heap is {{ $value | humanizePercentage }} full — possible memory leak."
+
+      - alert: HighEventLoopLag
+        expr: nodejs_eventloop_lag_p99_seconds > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High event loop lag on {{ $labels.job }}"
+          description: "{{ $labels.job }} p99 event loop lag is {{ $value | humanizeDuration }} (>100ms)."
+
+  # ── Business Metrics ──────────────────────────────────────────────────────
+  - name: business
+    interval: 60s
+    rules:
+      - alert: AuthFailureSurge
+        expr: rate(dmhomefix_auth_failures_total[5m]) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Auth failure surge detected"
+          description: "More than 0.5 auth failures/sec for 2+ minutes — possible brute force attack."
+
+      - alert: NoBookingsCreated
+        expr: >
+          increase(dmhomefix_bookings_created_total[1h]) == 0
+          and hour() >= 8 and hour() <= 20
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No bookings created in 1 hour (business hours)"
+          description: "Zero bookings created in the past hour during business hours — check booking service."

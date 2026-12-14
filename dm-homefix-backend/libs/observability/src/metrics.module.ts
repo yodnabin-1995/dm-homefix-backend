@@ -5,31 +5,16 @@ import {
   makeCounterProvider,
   makeGaugeProvider,
 } from '@willsoto/nestjs-prometheus';
+import { HttpMetricsInterceptor } from './http-metrics.interceptor';
 
 /**
  * MetricsModule
  * ─────────────
- * Import this into every service's AppModule to expose:
- *   GET /api/v1/metrics   ← Prometheus scrape endpoint
+ * Import into every service AppModule to get:
+ *   GET /api/v1/metrics  ← Prometheus scrape endpoint
  *
- * Default metrics collected automatically:
- *   - nodejs_heap_size_used_bytes
- *   - nodejs_eventloop_lag_seconds
- *   - nodejs_active_handles_total
- *   - process_cpu_seconds_total
- *   - process_resident_memory_bytes
- *
- * Custom DM HomeFix business metrics:
- *   - http_requests_total (counter)
- *   - http_request_duration_seconds (histogram)
- *   - dmhomefix_bookings_created_total (counter)
- *   - dmhomefix_jobs_completed_total (counter)
- *   - dmhomefix_active_bookings (gauge)
- *   - dmhomefix_auth_logins_total (counter)
- *   - dmhomefix_auth_registrations_total (counter)
- *   - dmhomefix_auth_failures_total (counter)
- *   - dmhomefix_payments_total_amount (counter)
- *   - dmhomefix_users_registered_total (counter)
+ * Also register HttpMetricsInterceptor in main.ts:
+ *   app.useGlobalInterceptors(app.get(HttpMetricsInterceptor));
  */
 @Module({
   imports: [
@@ -39,16 +24,18 @@ import {
     }),
   ],
   providers: [
+    HttpMetricsInterceptor,
+
     // ── HTTP metrics ──────────────────────────────────────────────────────────
     makeCounterProvider({
       name: 'http_requests_total',
-      help: 'Total number of HTTP requests',
-      labelNames: ['method', 'path', 'status', 'job'],
+      help: 'Total HTTP requests',
+      labelNames: ['method', 'path', 'status_code'],
     }),
     makeHistogramProvider({
       name: 'http_request_duration_seconds',
       help: 'HTTP request duration in seconds',
-      labelNames: ['method', 'path', 'status', 'job'],
+      labelNames: ['method', 'path', 'status_code'],
       buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
     }),
 
@@ -72,6 +59,7 @@ import {
     makeCounterProvider({
       name: 'dmhomefix_auth_registrations_total',
       help: 'Total user registrations',
+      labelNames: ['role'],
     }),
     makeCounterProvider({
       name: 'dmhomefix_auth_failures_total',
@@ -87,7 +75,20 @@ import {
       help: 'Total registered users',
       labelNames: ['role'],
     }),
+    makeCounterProvider({
+      name: 'dmhomefix_quotes_submitted_total',
+      help: 'Total quotes submitted by technicians',
+    }),
+    makeCounterProvider({
+      name: 'dmhomefix_reviews_submitted_total',
+      help: 'Total reviews submitted',
+    }),
+    makeGaugeProvider({
+      name: 'dmhomefix_trust_score',
+      help: 'Current trust score per account',
+      labelNames: ['account_id', 'role'],
+    }),
   ],
-  exports: [PrometheusModule],
+  exports: [PrometheusModule, HttpMetricsInterceptor],
 })
 export class MetricsModule {}

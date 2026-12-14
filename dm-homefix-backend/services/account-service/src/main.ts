@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { HttpMetricsInterceptor } from '@app/observability';
 import helmet from 'helmet';
 
 async function bootstrap() {
@@ -53,6 +54,7 @@ async function bootstrap() {
   });
 
   const port = process.env.PORT ?? 3001;
+  app.useGlobalInterceptors(app.get(HttpMetricsInterceptor));
   await app.listen(port);
   console.log(
     JSON.stringify({
