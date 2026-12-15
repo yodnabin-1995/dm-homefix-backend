@@ -11,7 +11,7 @@ import { BookingClient } from './booking.client';
 import { EventPublisher } from '@app/contracts/rabbitmq/event-publisher.service';
 import { JOB_EVENTS } from '@app/contracts/events/job.events';
 import { v4 as uuidv4 } from 'uuid';
-import { register, Counter } from 'prom-client';
+import { jobsCompletedCounter } from '@app/observability';
 
 const TRANSITIONS: Record<string, string[]> = {
   ASSIGNED: ['TECHNICIAN_EN_ROUTE', 'CANCELLED'],
@@ -73,7 +73,7 @@ export class JobService {
     });
 
     if (dto.status === 'COMPLETED') {
-      (register.getSingleMetric('dmhomefix_jobs_completed_total') as Counter<string>)?.inc();
+      jobsCompletedCounter.inc();
     }
     await this.prisma.jobStatusHistory.create({
       data: {

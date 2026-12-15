@@ -21,7 +21,7 @@ import {
   BookingStatusChangedEvent,
 } from '@app/contracts/events/booking.events';
 import { v4 as uuidv4 } from 'uuid';
-import { register, Counter, Gauge } from 'prom-client';
+import { bookingsCreatedCounter, activeBookingsGauge } from '@app/observability';
 import { firstValueFrom } from 'rxjs';
 
 const CANCEL_ALLOWED = ['PENDING', 'CONFIRMED'];
@@ -105,8 +105,8 @@ export class BookingService {
       },
     });
 
-    (register.getSingleMetric('dmhomefix_bookings_created_total') as Counter<string>)?.inc();
-    (register.getSingleMetric('dmhomefix_active_bookings') as Gauge<string>)?.inc();
+    bookingsCreatedCounter.inc();
+    activeBookingsGauge.inc();
     // Publish event (notification-service event-consumer handles notifications)
     this.events.publish({
       eventId: uuidv4(),

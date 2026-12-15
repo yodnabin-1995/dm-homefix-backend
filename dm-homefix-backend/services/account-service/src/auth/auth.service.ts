@@ -12,8 +12,8 @@ import { OtpService } from './otp/otp.service';
 import { RegisterDto } from './dto/register.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import * as argon2 from 'argon2';
-import { register, Counter } from 'prom-client';
 import { v4 as uuidv4 } from 'uuid';
+import { authLoginsCounter, authFailuresCounter, authRegistrationsCounter } from '@app/observability';
 
 // Plain-string enum values matching schema.prisma — no @prisma/client import needed
 // (prisma generate is required for @prisma/client enum types, not for string values)
@@ -124,7 +124,7 @@ export class AuthService {
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },
     });
-    (register.getSingleMetric('dmhomefix_auth_logins_total') as Counter<string>)?.inc();
+    authLoginsCounter.inc();
 
     return { accessToken, refreshToken };
   }

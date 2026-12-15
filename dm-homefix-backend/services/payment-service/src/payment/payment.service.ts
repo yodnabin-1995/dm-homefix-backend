@@ -7,7 +7,7 @@ import { BookingClient } from './booking.client';
 import { EventPublisher } from '@app/contracts/rabbitmq/event-publisher.service';
 import { PAYMENT_EVENTS, PaymentStatusChangedEvent } from '@app/contracts/events/payment.events';
 import { v4 as uuidv4 } from 'uuid';
-import { register, Counter } from 'prom-client';
+import { paymentsAmountCounter } from '@app/observability';
 
 @Injectable()
 export class PaymentService {
@@ -86,7 +86,7 @@ export class PaymentService {
       where: { id: payment.id },
       data: { status: 'SUCCESSFUL' },
     });
-    (register.getSingleMetric('dmhomefix_payments_total_amount') as Counter<string>)?.inc();
+    paymentsAmountCounter.inc();
 
     // Notify customer
     if (booking.customerId) {
