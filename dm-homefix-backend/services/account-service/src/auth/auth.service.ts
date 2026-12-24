@@ -13,7 +13,11 @@ import { RegisterDto } from './dto/register.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import * as argon2 from 'argon2';
 import { v4 as uuidv4 } from 'uuid';
-import { authLoginsCounter, authFailuresCounter, authRegistrationsCounter } from '@app/observability';
+import {
+  authLoginsCounter,
+  authFailuresCounter,
+  authRegistrationsCounter,
+} from '@app/observability';
 
 // Plain-string enum values matching schema.prisma — no @prisma/client import needed
 // (prisma generate is required for @prisma/client enum types, not for string values)
@@ -73,6 +77,7 @@ export class AuthService {
     };
 
     const account = await this.prisma.account.create({ data });
+    authRegistrationsCounter.inc({ role: dto.role ?? 'CUSTOMER' });
     const identifier = dto.email ?? dto.phone!;
     const fallbackOtp = await this.otpService.sendOtp(account.id, identifier);
 
@@ -94,10 +99,16 @@ export class AuthService {
     const account = await this.prisma.account.findFirst({
       where: { OR: [{ email: identifier }, { phone: identifier }] },
     });
-    if (!account) throw new UnauthorizedException('INVALID_CREDENTIALS');
+    if (!account) {
+      authFailuresCounter.inc({ reason: 'account_not_found' });
+      throw new UnauthorizedException('INVALID_CREDENTIALS');
+    }
 
     const valid = await argon2.verify(account.passwordHash, password);
-    if (!valid) throw new UnauthorizedException('INVALID_CREDENTIALS');
+    if (!valid) {
+      authFailuresCounter.inc({ reason: 'wrong_password' });
+      throw new UnauthorizedException('INVALID_CREDENTIALS');
+    }
 
     if (account.status === 'SUSPENDED') throw new ForbiddenException('ACCOUNT_SUSPENDED');
     if (account.status === 'DEACTIVATED') throw new ForbiddenException('ACCOUNT_DEACTIVATED');
