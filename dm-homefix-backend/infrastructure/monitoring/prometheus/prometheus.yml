@@ -65,6 +65,11 @@ scrape_configs:
       - targets: ['api-gateway:3000']
     metrics_path: /api/v1/metrics
 
+  - job_name: 'ai-service'
+    static_configs:
+      - targets: ['ai-service:8000']
+    metrics_path: /ai/v1/metrics
+
   # ── Infrastructure exporters ──────────────────────────────────────────────
   - job_name: 'prometheus'
     static_configs:

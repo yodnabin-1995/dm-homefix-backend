@@ -186,3 +186,40 @@ groups:
         annotations:
           summary: "Nginx high active connections ({{ $value }})"
           description: "More than 500 active connections on Nginx for 5+ minutes."
+
+  # ── AI Service Alerts ─────────────────────────────────────────────────────
+  - name: ai_service
+    interval: 60s
+    rules:
+      - alert: AIServiceDown
+        expr: up{job="ai-service"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "AI Service is DOWN"
+          description: "AI Service has been unreachable for more than 1 minute."
+
+      - alert: AIServiceNoProvider
+        expr: >
+          up{job="ai-service"} == 1
+          and sum(rate(ai_requests_total[5m])) == 0
+          and sum(rate(http_requests_total{job="ai-service"}[5m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI Service has no working LLM provider"
+          description: "Requests are coming in but no AI provider (Gemini or Ollama) is responding."
+
+      - alert: AIHighLatency
+        expr: >
+          histogram_quantile(0.95,
+            sum by (capability, le) (rate(ai_request_duration_seconds_bucket[5m]))
+          ) > 15
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI {{ $labels.capability }} p95 latency > 15s"
+          description: "AI capability {{ $labels.capability }} is taking more than 15 seconds at p95."

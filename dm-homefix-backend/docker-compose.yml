@@ -1,11 +1,11 @@
 ﻿services:
 
-  # ─────────────────────────────────────────────────────────────────────────────
+  # -----------------------------------------------------------------------------
   # INFRASTRUCTURE
-  # ─────────────────────────────────────────────────────────────────────────────
+  # -----------------------------------------------------------------------------
 
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: dmhomefix-postgres
     restart: unless-stopped
     environment:
@@ -23,6 +23,54 @@
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    container_name: dmhomefix-redis
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # -- Ollama  local LLM server (no installation needed) -----------------------
+  ollama:
+    image: ollama/ollama:latest
+    container_name: dmhomefix-ollama
+    restart: unless-stopped
+    ports:
+      - '11434:11434'
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ['CMD', 'ollama', 'list']
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 60s
+
+  # -- Ollama model pull  runs once to download models -------------------------
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: dmhomefix-ollama-init
+    depends_on:
+      ollama:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+        ollama pull llama3.2 &&
+        ollama pull nomic-embed-text &&
+        echo 'Models ready'
+      "
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    restart: on-failure
+
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     container_name: dmhomefix-rabbitmq
@@ -36,7 +84,7 @@
              docker-entrypoint.sh rabbitmq-server"
     ports:
       - '5672:5672'    # AMQP
-      - '15672:15672'  # Management UI  →  http://localhost:15672
+      - '15672:15672'  # Management UI  ?  http://localhost:15672
       - '15692:15692'  # Prometheus metrics
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
@@ -57,7 +105,7 @@
       MINIO_SERVER_URL: "http://localhost:9000"
     ports:
       - '9000:9000'   # S3 API
-      - '9001:9001'   # MinIO Console UI  →  http://localhost:9001
+      - '9001:9001'   # MinIO Console UI  ?  http://localhost:9001
     volumes:
       - minio_data:/data
     healthcheck:
@@ -86,9 +134,9 @@
       "
     restart: on-failure
 
-  # ─────────────────────────────────────────────────────────────────────────────
+  # -----------------------------------------------------------------------------
   # BACKEND SERVICES
-  # ─────────────────────────────────────────────────────────────────────────────
+  # -----------------------------------------------------------------------------
 
   account-service:
     build:
@@ -370,13 +418,71 @@
       - review-complaint-service
       - notification-service
 
-  # ─────────────────────────────────────────────────────────────────────────────
-  # NGINX — single entry point on port 80
+  # -----------------------------------------------------------------------------
+  # AI SERVICE  Python FastAPI (port 8001)
+  # Requires Ollama running on host: https://ollama.com/download
+  #   ollama pull llama3.2
+  #   ollama pull nomic-embed-text
+  # -----------------------------------------------------------------------------
+  ai-service:
+    build:
+      context: .
+      dockerfile: services/ai-service/Dockerfile
+    container_name: dmhomefix-ai-service
+    restart: unless-stopped
+    environment:
+      APP_ENV: development
+      AI_SERVICE_PORT: 8001
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-dmhomefix}:${POSTGRES_PASSWORD:-dmhomefix_dev}@postgres:5432/ai_service_db
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-dmhomefix}:${RABBITMQ_PASS:-dmhomefix_dev}@rabbitmq:5672
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_DEFAULT_MODEL: ${OLLAMA_DEFAULT_MODEL:-llama3.2}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+      OLLAMA_TIMEOUT_SECONDS: 60
+      # Gemini  primary LLM. Get free key: https://aistudio.google.com/app/apikey
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_DEFAULT_MODEL: ${GEMINI_DEFAULT_MODEL:-gemini-1.5-flash}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-text-embedding-004}
+      GEMINI_TIMEOUT_SECONDS: 20
+      OBJECT_STORAGE_ENDPOINT: http://minio:9000
+      OBJECT_STORAGE_BUCKET: dm-homefix-private
+      OBJECT_STORAGE_ACCESS_KEY: ${MINIO_ACCESS_KEY:-dmhomefix}
+      OBJECT_STORAGE_SECRET_KEY: ${MINIO_SECRET_KEY:-dmhomefix_dev}
+      ACCOUNT_SERVICE_URL: http://account-service:3001
+      BOOKING_SERVICE_URL: http://booking-service:3004
+      REVIEW_SERVICE_URL: http://review-complaint-service:3008
+      VERIFICATION_SERVICE_URL: http://technician-verification-service:3002
+      JOB_SERVICE_URL: http://job-management-service:3006
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-dm-homefix-internal-2026}
+      AI_REQUEST_TIMEOUT_SECONDS: 20
+      AI_MAX_OUTPUT_TOKENS: 800
+      LOG_LEVEL: INFO
+      LOG_FORMAT: json
+    ports:
+      - '8001:8000'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'curl', '-sf', 'http://localhost:8000/ai/v1/health']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # -----------------------------------------------------------------------------
+  # NGINX  single entry point on port 80
   # In dev mode proxies to Vite dev servers on the host (port 5173 / 5174).
   # Start Vite dev servers BEFORE running docker compose up:
   #   cd dm-homefix-frontend && npm run dev        (port 5173)
   #   cd dm-homefix-admin    && npm run dev        (port 5174)
-  # ─────────────────────────────────────────────────────────────────────────────
+  # -----------------------------------------------------------------------------
   nginx:
     image: nginx:1.25-alpine
     container_name: dmhomefix-nginx
@@ -396,10 +502,12 @@
       timeout: 5s
       retries: 3
 
-# ─────────────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------------
 # VOLUMES
-# ─────────────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------------
 volumes:
   postgres_data:
   rabbitmq_data:
   minio_data:
+  redis_data:
+  ollama_data:

@@ -58,7 +58,6 @@ services:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:9090/-/healthy']
       interval: 15s
       timeout: 5s
-      retries: 3
 
   # ── Grafana ───────────────────────────────────────────────────────────────
   grafana:
@@ -88,7 +87,6 @@ services:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/api/health']
       interval: 15s
       timeout: 5s
-      retries: 3
 
   # ── Loki ──────────────────────────────────────────────────────────────────
   loki:
@@ -148,7 +146,6 @@ services:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:9093/-/healthy']
       interval: 15s
       timeout: 5s
-      retries: 3
 
   # ── Alert Webhook Logger ──────────────────────────────────────────────────
   alert-webhook:
@@ -184,7 +181,6 @@ services:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:9187/metrics']
       interval: 15s
       timeout: 5s
-      retries: 3
 
   # ── RabbitMQ Exporter — uses built-in management plugin ──────────────────
   # RabbitMQ already exposes Prometheus metrics via management plugin
@@ -206,8 +202,3 @@ services:
       - app
     depends_on:
       - prometheus
-    healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost:9113/metrics']
-      interval: 15s
-      timeout: 5s
-      retries: 3
